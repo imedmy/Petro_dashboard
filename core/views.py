@@ -3869,7 +3869,7 @@ def bons_commande_details_view(request):
             
             # جلب البنود مع حقل remise (نفترض أن اسم الحقل هو 'remise')
             cursor.execute("""
-                SELECT ITEM, LIB_ART, UNITE_MES, QTE, PRIX_UNIT, ISNULL(remise, 0) AS remise
+                SELECT ITEM, COD_ART, LIB_ART, UNITE_MES, QTE, PRIX_UNIT, ISNULL(remise, 0) AS remise
                 FROM LIGNECOM 
                 WHERE NUMERO_COM = %s
                 ORDER BY RANG

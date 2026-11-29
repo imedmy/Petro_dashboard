@@ -2,6 +2,7 @@
 from django.contrib import admin
 from django.urls import path, include
 from . import views
+from . import bc_analytics  # BC-UPGRADE
 
 app_name = 'core'
 
@@ -94,6 +95,11 @@ urlpatterns = [
     path('etat-b1/update/', views.etat_b1_update, name='etat_b1_update'),
     path('etat-b1/delete/', views.etat_b1_delete, name='etat_b1_delete'),
     path('etat-b1/sync/', views.etat_b1_sync_view, name='etat_b1_sync'),
+    # BC-UPGRADE:BEGIN
+    path('bons-commande/stats-prix/', bc_analytics.bc_stats_prix_view, name='bc_stats_prix'),
+    path('api/bc/stock/', bc_analytics.api_bc_stock, name='bc_api_stock'),
+    path('api/bc/stats-prix/', bc_analytics.api_bc_stats_prix, name='bc_api_stats_prix'),
+    # BC-UPGRADE:END
     
     # Comparaison Commande/Réception
     path('comparaison/', views.comparaison_commande_reception, name='comparaison_commande_reception'),

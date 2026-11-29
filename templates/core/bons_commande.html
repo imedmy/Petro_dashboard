@@ -385,9 +385,14 @@
                 <div class="tab-pane fade" id="etatB1" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h5><i class="bi bi-clipboard-data"></i> État B1: <span id="bonRefEtatB1"></span></h5>
-                        <button class="btn btn-outline-primary btn-sm" id="syncEtatB1Btn">
+                        <div class="d-flex gap-2">
+                            <a id="bcStatsPrixBtn" class="btn btn-outline-success btn-sm" href="#" target="_blank">
+                                <i class="bi bi-graph-up-arrow"></i> Statistiques prix réels
+                            </a>
+                            <button class="btn btn-outline-primary btn-sm" id="syncEtatB1Btn">
                             <i class="bi bi-arrow-repeat"></i> Synchroniser depuis SQL Server
                         </button>
+                        </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-striped table-hover" id="etatB1Table">
@@ -396,6 +401,7 @@
                                     <th>ITEM</th>
                                     <th>COD_ART</th>
                                     <th>LIB_ART</th>
+                                    <th class="text-center">STOCK RESTANT</th>
                                     <th>QTE COMMANDE</th>
                                     <th>UM COMMANDE</th>
                                     <th>QTE RECEPT</th>
@@ -831,7 +837,7 @@ document.addEventListener('DOMContentLoaded', function() {
         tbody.innerHTML = lignes.map(l => `
             <tr>
                 <td>${l.ITEM || '-'}</td>
-                <td>${escapeHtml(l.LIB_ART) || '-'}</td>
+                <td>${l.COD_ART ? window.bcArtLink(l.COD_ART, l.LIB_ART || l.COD_ART) : (escapeHtml(l.LIB_ART) || '-')}</td>
                 <td>${l.UNITE_MES || '-'}</td>
                 <td>${parseFloat(l.QTE).toFixed(2)}</td>
                 <td>${parseFloat(l.PRIX_UNIT).toFixed(3)}</td>
@@ -1807,7 +1813,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const tbody = document.getElementById('etatB1Body');
                 document.getElementById('bonRefEtatB1').textContent = numCom;
                 if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="12" class="text-center">Aucune donnée disponible</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="13" class="text-center">Aucune donnée disponible</td></tr>';
                     return;
                 }
                 tbody.innerHTML = data.map(row => `
@@ -1819,8 +1825,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <option value="">Sélectionner...</option>
                             </select>
                         </td>
-                        <td>${row.cod_art || '-'}</td>
+                        <td>${window.bcArtLink(row.cod_art, row.cod_art)}</td>
                         <td>${escapeHtml(row.lib_art) || '-'}</td>
+                        <td class="text-center bc-stock-cell" data-cod="${escapeHtml(String(row.cod_art || '').trim())}"><span class="text-muted small">...</span></td>
                         <td>
                             <input type="number" step="0.01" class="form-control form-control-sm qte-cmd-input" 
                                    value="${row.qte_commande != null ? row.qte_commande : ''}" 
@@ -2027,7 +2034,7 @@ document.addEventListener('DOMContentLoaded', function() {
 				tbody.innerHTML = data.map(row => `
 					<tr>
 						<td class="comparaison-cell" data-statut="${row.statut_reception}">${row.item || '-'}</td>
-						<td class="comparaison-cell" data-statut="${row.statut_reception}">${row.cod_art || '-'}</td>
+						<td class="comparaison-cell" data-statut="${row.statut_reception}">${window.bcArtLink(row.cod_art, row.cod_art)}</td>
 						<td class="comparaison-cell" data-statut="${row.statut_reception}">${escapeHtml(row.lib_art) || '-'}</td>
 						<td class="comparaison-cell text-end" data-statut="${row.statut_reception}">${row.qte_commande_source.toFixed(2)}</td>
 						<td class="comparaison-cell text-end" data-statut="${row.statut_reception}">${row.qte_commande_locale.toFixed(2)}</td>
@@ -2047,4 +2054,77 @@ document.addEventListener('DOMContentLoaded', function() {
 	}
 });
 </script>
+<!-- BC-UPGRADE:BEGIN -->
+<style>
+.bc-art-link { text-decoration: none; font-weight: 600; }
+.bc-art-link:hover { text-decoration: underline; }
+.bc-stock-cell .badge { font-size: .8rem; min-width: 64px; }
+</style>
+<script>
+(function () {
+  const STOCK_URL = "{% url 'core:bc_api_stock' %}";
+  const STATS_URL = "{% url 'core:bc_stats_prix' %}";
+  const FICHE_URL = "{% url 'articles:article_caracteristiques_with_cod' %}";
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const nf = (n, d) => (n == null || isNaN(n)) ? '-' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+
+  // Lien vers la fiche de l'article (utilisé par les gabarits patchés)
+  window.bcFicheUrl = function (cod) { return FICHE_URL + '?cod_art=' + encodeURIComponent(cod); };
+  window.bcArtLink = function (cod, label) {
+    const c = (cod == null ? '' : String(cod)).trim();
+    const text = (label == null || label === '') ? c : label;
+    if (!c || c === '-') return esc(text) || '-';
+    return '<a class="bc-art-link" href="' + window.bcFicheUrl(c) + '" target="_blank" rel="noopener" ' +
+           'title="Ouvrir la fiche de l\'article ' + esc(c) + '">' + esc(text) + ' <i class="bi bi-box-arrow-up-right small"></i></a>';
+  };
+
+  const cache = {};
+  function currentNumCom() {
+    const el = document.getElementById('bonRefEtatB1');
+    return el ? el.textContent.trim() : '';
+  }
+  function updateStatsButton() {
+    const btn = document.getElementById('bcStatsPrixBtn');
+    const num = currentNumCom();
+    if (btn && num) btn.href = STATS_URL + '?num_com=' + encodeURIComponent(num);
+  }
+  function paint(items) {
+    document.querySelectorAll('#etatB1Body .bc-stock-cell').forEach(function (td) {
+      const info = items[td.dataset.cod];
+      if (!info) { td.innerHTML = '<span class="text-muted">-</span>'; return; }
+      const n = info.niveau || {color: 'secondary', label: ''};
+      const tip = 'Niveau : ' + n.label +
+        (info.pump != null ? ' | PUMP : ' + nf(info.pump, 3) : '') +
+        (info.couverture_mois != null ? ' | Couverture : ' + nf(info.couverture_mois, 1) + ' mois' : '') +
+        (info.valeur_stock != null ? ' | Valeur : ' + nf(info.valeur_stock, 0) : '') +
+        (info.details && info.details.length ? ' | ' + info.details.map(function (d) { return 'Nat.' + (d.nat_stock || '-') + (d.val_art ? '/' + d.val_art : '') + ': ' + nf(d.qte, 2); }).join(', ') : '');
+      td.innerHTML = '<span class="badge bg-' + n.color + (n.color === 'warning' || n.color === 'info' ? ' text-dark' : '') + '" title="' + esc(tip) + '">' + nf(info.stock, 2) + '</span>' +
+        (info.unite ? '<div class="small text-muted">' + esc(info.unite) + '</div>' : '');
+    });
+  }
+  function fillStock() {
+    const num = currentNumCom();
+    updateStatsButton();
+    if (!num) return;
+    if (cache[num]) { paint(cache[num]); return; }
+    fetch(STOCK_URL + '?num_com=' + encodeURIComponent(num))
+      .then(function (r) { return r.json(); })
+      .then(function (d) { cache[num] = d.items || {}; paint(cache[num]); })
+      .catch(function () {
+        document.querySelectorAll('#etatB1Body .bc-stock-cell').forEach(function (td) { td.innerHTML = '<span class="text-danger small">Erreur</span>'; });
+      });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    const body = document.getElementById('etatB1Body');
+    if (body) {
+      new MutationObserver(function () { setTimeout(fillStock, 0); }).observe(body, {childList: true});
+    }
+    const tab = document.getElementById('etatB1-tab');
+    if (tab) tab.addEventListener('shown.bs.tab', function () { setTimeout(fillStock, 150); });
+    const sync = document.getElementById('syncEtatB1Btn');
+    if (sync) sync.addEventListener('click', function () { const n = currentNumCom(); if (n) delete cache[n]; });
+  });
+})();
+</script>
+<!-- BC-UPGRADE:END -->
 {% endblock %}
