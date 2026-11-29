@@ -57,7 +57,7 @@
 
     <div class="row g-3 mb-3">
       <div class="col-lg-7">
-        <div class="card h-100"><div class="card-header fw-semibold">Comparaison des prix unitaires (DZD) par article</div>
+        <div class="card h-100"><div class="card-header fw-semibold">Comparaison des prix unitaires (TND) par article</div>
           <div class="card-body"><div class="bcs-chart-box"><canvas id="bcsChartPrix"></canvas></div></div></div>
       </div>
       <div class="col-lg-5">
@@ -91,7 +91,7 @@
             <tr>
               <th>COD_ART</th><th>Libellé</th>
               <th class="text-end">Qté cmd</th><th class="text-end">Qté reçue</th><th class="text-end">% récep.</th>
-              <th class="text-end">PU cmd (DZD)</th><th class="text-end">PU réel</th><th class="text-end">Écart / cmd</th>
+              <th class="text-end">PU cmd (TND)</th><th class="text-end">PU réel</th><th class="text-end">Écart / cmd</th>
               <th class="text-end">PU moy. hist.</th><th class="text-end">Écart / hist.</th>
               <th class="text-end">PUMP</th><th class="text-end">Stock restant</th><th class="text-end">Couv. (mois)</th>
               <th>Verdict</th>
@@ -167,9 +167,9 @@
     const impact = k.impact_prix_vs_hist;
     $('bcsKpis').innerHTML =
       kpi('Articles', k.nb_articles, 'primary', k.nb_recus + ' avec réception') +
-      kpi('Valeur commandée (DZD)', nf(k.valeur_cmd_dzd, 0), 'secondary') +
-      kpi('Valeur reçue réelle (DZD)', nf(k.valeur_rec_dzd, 0), 'info') +
-      kpi('Impact prix vs historique', (impact > 0 ? '+' : '') + nf(impact, 0), impact > 0 ? 'danger' : 'success', impact > 0 ? 'surcoût (DZD)' : 'économie (DZD)') +
+      kpi('Valeur commandée (TND)', nf(k.valeur_cmd_dzd, 0), 'secondary') +
+      kpi('Valeur reçue réelle (TND)', nf(k.valeur_rec_dzd, 0), 'info') +
+      kpi('Impact prix vs historique', (impact > 0 ? '+' : '') + nf(impact, 0), impact > 0 ? 'danger' : 'success', impact > 0 ? 'surcoût (TND)' : 'économie (TND)') +
       kpi('Valeur stock restant', nf(k.valeur_stock_restant, 0), 'warning', 'au PUMP actuel') +
       kpi('Articles à surveiller', k.nb_alertes, k.nb_alertes ? 'danger' : 'success', nf(k.taux_reception_articles, 0) + ' % totalement reçus');
 
@@ -185,8 +185,8 @@
     selectArticle(state.rows.length ? state.rows[0].cod_art : null);
     const s = state.seuils;
     $('bcsLegend').innerHTML =
-      '<b>Méthode.</b> <b>PU réel</b> = Σ valeur_tot / Σ qte_mvt des B1 du bon (coût réel en DZD). ' +
-      '<b>PU cmd (DZD)</b> = (Σ qte×prix − remise) / qte × taux de change. ' +
+      '<b>Méthode.</b> <b>PU réel</b> = Σ valeur_tot / Σ qte_mvt des B1 du bon (coût réel en TND). ' +
+      '<b>PU cmd (TND)</b> = (Σ qte×prix − remise) / qte × taux de change. ' +
       '<b>Historique</b> = prix moyen pondéré de tous les autres bons d\'achat de l\'article. ' +
       '<b>Impact</b> = (PU réel − PU historique) × qte reçue. ' +
       '<b>Couverture</b> = stock restant / consommation mensuelle moyenne (Etat_b2, ' + s.conso_mois + ' derniers mois). ' +
@@ -237,7 +237,7 @@
       data: {
         labels: rows.map((r) => r.cod_art),
         datasets: [
-          ds('PU commandé (DZD)', 'c', 'rgba(108,117,125,.75)', (r) => r.pu_cmd_dzd),
+          ds('PU commandé (TND)', 'c', 'rgba(108,117,125,.75)', (r) => r.pu_cmd_dzd),
           ds('PU réel reçu', 'r', 'rgba(25,135,84,.85)', (r) => r.pu_reel),
           ds('PU moyen historique', 'h', 'rgba(13,110,253,.75)', (r) => r.hist.avg),
           ds('PUMP actuel', 'p', 'rgba(255,193,7,.85)', (r) => r.pump)
@@ -264,7 +264,7 @@
       data: {
         labels: labels,
         datasets: [
-          {label: 'PU réel (DZD)', data: h.map((x) => x.pu), borderColor: 'rgba(13,110,253,1)', backgroundColor: 'rgba(13,110,253,.15)', tension: .2,
+          {label: 'PU réel (TND)', data: h.map((x) => x.pu), borderColor: 'rgba(13,110,253,1)', backgroundColor: 'rgba(13,110,253,.15)', tension: .2,
             pointRadius: h.map((x) => x.current ? 7 : 3), pointBackgroundColor: h.map((x) => x.current ? '#dc3545' : '#0d6efd')},
           {label: 'PUMP', data: h.map(() => r.pump), borderColor: 'rgba(255,193,7,1)', borderDash: [6, 4], pointRadius: 0},
           {label: 'Moyenne hist.', data: h.map(() => r.hist.avg), borderColor: 'rgba(25,135,84,1)', borderDash: [2, 3], pointRadius: 0}
@@ -278,7 +278,7 @@
       '<div class="text-body">' + esc(r.lib_art || '') + '</div>' +
       '<div>Point rouge = ce bon. Achats antérieurs : <b>' + r.hist.n + '</b> · min ' + nf(r.hist.min, 3) + ' · max ' + nf(r.hist.max, 3) +
       (r.hist.last ? ' · dernier ' + nf(r.hist.last, 3) + ' (' + esc(r.hist.last_doc || '') + ')' : '') + '</div>' +
-      '<div>Coef. d\'approche (réel / cmd) : <b>' + nf(r.coef_approche, 3) + '</b> · Impact : <b class="' + (r.surcout > 0 ? 'text-danger' : 'text-success') + '">' + nf(r.surcout, 0) + ' DZD</b></div>' +
+      '<div>Coef. d\'approche (réel / cmd) : <b>' + nf(r.coef_approche, 3) + '</b> · Impact : <b class="' + (r.surcout > 0 ? 'text-danger' : 'text-success') + '">' + nf(r.surcout, 0) + ' TND</b></div>' +
       '<div>Conso. moy. / mois : <b>' + nf(r.conso_mensuelle, 2) + '</b> · Valeur stock : <b>' + nf(r.valeur_stock, 0) + '</b></div>' +
       (det ? '<div>' + det + '</div>' : '');
   }

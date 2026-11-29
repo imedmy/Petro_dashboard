@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}Statistiques prix réels - Bon de commande{% endblock %}
+{% block extra_css %}
+<style>
+.bcs-kpi { border-left: 4px solid var(--bs-primary); }
+.bcs-kpi .value { font-size: 1.35rem; font-weight: 700; }
+.bcs-kpi .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6c757d; }
+#bcsTable thead th { white-space: nowrap; font-size: .78rem; }
+#bcsTable td { font-size: .85rem; vertical-align: middle; }
+#bcsTable tbody tr { cursor: pointer; }
+#bcsTable tbody tr.selected { outline: 2px solid var(--bs-primary); outline-offset: -2px; background: #eef5ff; }
+.bcs-chart-box { position: relative; height: 320px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h4 class="mb-0"><i class="bi bi-graph-up-arrow text-success"></i> Statistiques prix réels
+      <small class="text-muted fs-6">— rentabilité des achats par bon de commande</small></h4>
+    <a class="btn btn-outline-secondary btn-sm" href="{% url 'core:bons_commande' %}"><i class="bi bi-arrow-left"></i> Bons de commande</a>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <form id="bcsForm" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label mb-1" for="bcsNum">N° Bon de commande</label>
+          <input type="text" class="form-control" id="bcsNum" list="bcsNumList" autocomplete="off"
+                 placeholder="Saisir le N° du bon…" value="{{ num_com|default:'' }}">
+          <datalist id="bcsNumList"></datalist>
+        </div>
+        <div class="col-auto">
+          <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Analyser</button>
+        </div>
+        <div class="col-auto ms-auto d-flex gap-2" id="bcsTools" style="display:none!important">
+          <button type="button" class="btn btn-outline-success" id="bcsCsv"><i class="bi bi-filetype-csv"></i> Export CSV</button>
+          <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="bcsAlert"></div>
+  <div id="bcsLoading" class="text-center py-5 d-none">
+    <div class="spinner-border text-primary" role="status"></div>
+    <div class="mt-2 text-muted">Calcul des statistiques…</div>
+  </div>
+
+  <div id="bcsContent" class="d-none">
+    <div class="card mb-3">
+      <div class="card-body py-2 d-flex flex-wrap gap-4 small" id="bcsHead"></div>
+    </div>
+
+    <div class="row g-3 mb-3" id="bcsKpis"></div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-lg-7">
+        <div class="card h-100"><div class="card-header fw-semibold">Comparaison des prix unitaires (DZD) par article</div>
+          <div class="card-body"><div class="bcs-chart-box"><canvas id="bcsChartPrix"></canvas></div></div></div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card h-100"><div class="card-header fw-semibold d-flex justify-content-between">
+            <span>Évolution du prix d'achat : <span id="bcsSelTitle" class="text-primary">—</span></span>
+            <a id="bcsSelLink" href="#" target="_blank" class="small d-none"><i class="bi bi-box-arrow-up-right"></i> Fiche article</a></div>
+          <div class="card-body">
+            <div class="bcs-chart-box" style="height:240px"><canvas id="bcsChartHist"></canvas></div>
+            <div id="bcsSelInfo" class="small text-muted mt-2">Cliquez sur une ligne du tableau pour voir l'historique.</div>
+          </div></div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <span class="fw-semibold">Détail par article</span>
+        <div class="d-flex gap-2">
+          <input type="search" id="bcsFilter" class="form-control form-control-sm" placeholder="Filtrer (code, libellé)…" style="width:220px">
+          <select id="bcsVerdictFilter" class="form-select form-select-sm" style="width:170px">
+            <option value="">Tous les verdicts</option>
+            <option value="rentable">Rentable</option>
+            <option value="surveiller">À surveiller</option>
+            <option value="non_rentable">Non rentable</option>
+            <option value="attente">En attente</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm mb-0" id="bcsTable">
+          <thead class="table-dark">
+            <tr>
+              <th>COD_ART</th><th>Libellé</th>
+              <th class="text-end">Qté cmd</th><th class="text-end">Qté reçue</th><th class="text-end">% récep.</th>
+              <th class="text-end">PU cmd (DZD)</th><th class="text-end">PU réel</th><th class="text-end">Écart / cmd</th>
+              <th class="text-end">PU moy. hist.</th><th class="text-end">Écart / hist.</th>
+              <th class="text-end">PUMP</th><th class="text-end">Stock restant</th><th class="text-end">Couv. (mois)</th>
+              <th>Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="bcsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-body small text-muted" id="bcsLegend"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const API = "{% url 'core:bc_api_stats_prix' %}";
+  const LIST_API = "{% url 'core:bons_commande_ajax' %}";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const nf = (n, d = 2) => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
+  const pct = (n) => (n == null || isNaN(n)) ? '—' : ((n > 0 ? '+' : '') + nf(n, 1) + ' %');
+  const pctCls = (n) => n == null ? 'text-muted' : (n > 5 ? 'text-danger fw-semibold' : (n < -5 ? 'text-success fw-semibold' : ''));
+  const badge = (v) => '<span class="badge bg-' + v.color + (v.color === 'warning' || v.color === 'info' ? ' text-dark' : '') + '">' + esc(v.label) + '</span>';
+
+  let state = null, chartPrix = null, chartHist = null, selected = null;
+
+  function showAlert(msg, type) {
+    $('bcsAlert').innerHTML = msg ? '<div class="alert alert-' + (type || 'danger') + '">' + msg + '</div>' : '';
+  }
+
+  async function load(num) {
+    num = (num || '').trim();
+    if (!num) { showAlert('Veuillez saisir un N° de bon de commande.', 'warning'); return; }
+    showAlert('');
+    $('bcsContent').classList.add('d-none');
+    $('bcsLoading').classList.remove('d-none');
+    try {
+      const r = await fetch(API + '?num_com=' + encodeURIComponent(num));
+      const data = await r.json();
+      if (!r.ok || data.error) throw new Error(data.error || 'Erreur serveur');
+      state = data; selected = null;
+      history.replaceState(null, '', '?num_com=' + encodeURIComponent(num));
+      render();
+    } catch (e) {
+      showAlert('<i class="bi bi-exclamation-triangle"></i> ' + esc(e.message));
+    } finally {
+      $('bcsLoading').classList.add('d-none');
+    }
+  }
+
+  function kpi(label, value, color, sub) {
+    return '<div class="col-6 col-md-4 col-xl-2"><div class="card bcs-kpi h-100" style="border-left-color:var(--bs-' + color + ')">' +
+      '<div class="card-body py-2"><div class="label">' + label + '</div><div class="value">' + value + '</div>' +
+      (sub ? '<div class="small text-muted">' + sub + '</div>' : '') + '</div></div></div>';
+  }
+
+  function render() {
+    const b = state.bon, k = state.kpis;
+    $('bcsContent').classList.remove('d-none');
+    $('bcsTools').style.removeProperty('display');
+    $('bcsTools').style.setProperty('display', 'flex', 'important');
+    $('bcsHead').innerHTML =
+      '<div><b>N° :</b> ' + esc(b.num_com) + '</div><div><b>Date :</b> ' + esc(b.date || '-') + '</div>' +
+      '<div><b>Fournisseur :</b> ' + esc(b.fournisseur || '-') + ' (' + esc(b.code_fourn) + ')</div>' +
+      '<div><b>Devise :</b> ' + esc(b.devise) + '</div><div><b>TTC :</b> ' + nf(b.ttc, 2) + '</div>';
+
+    const impact = k.impact_prix_vs_hist;
+    $('bcsKpis').innerHTML =
+      kpi('Articles', k.nb_articles, 'primary', k.nb_recus + ' avec réception') +
+      kpi('Valeur commandée (DZD)', nf(k.valeur_cmd_dzd, 0), 'secondary') +
+      kpi('Valeur reçue réelle (DZD)', nf(k.valeur_rec_dzd, 0), 'info') +
+      kpi('Impact prix vs historique', (impact > 0 ? '+' : '') + nf(impact, 0), impact > 0 ? 'danger' : 'success', impact > 0 ? 'surcoût (DZD)' : 'économie (DZD)') +
+      kpi('Valeur stock restant', nf(k.valeur_stock_restant, 0), 'warning', 'au PUMP actuel') +
+      kpi('Articles à surveiller', k.nb_alertes, k.nb_alertes ? 'danger' : 'success', nf(k.taux_reception_articles, 0) + ' % totalement reçus');
+
+    let warn = '';
+    if (!b.devise_locale && k.nb_sans_taux > 0) {
+      warn = '<i class="bi bi-exclamation-triangle"></i> Devise étrangère (' + esc(b.devise) + ') : ' + k.nb_sans_taux +
+        ' article(s) sans taux de change. Renseignez « Taux Change » dans l\'onglet État B1 pour obtenir les écarts vs commande.';
+    }
+    showAlert(warn, 'warning');
+
+    renderTable();
+    drawPrixChart();
+    selectArticle(state.rows.length ? state.rows[0].cod_art : null);
+    const s = state.seuils;
+    $('bcsLegend').innerHTML =
+      '<b>Méthode.</b> <b>PU réel</b> = Σ valeur_tot / Σ qte_mvt des B1 du bon (coût réel en DZD). ' +
+      '<b>PU cmd (DZD)</b> = (Σ qte×prix − remise) / qte × taux de change. ' +
+      '<b>Historique</b> = prix moyen pondéré de tous les autres bons d\'achat de l\'article. ' +
+      '<b>Impact</b> = (PU réel − PU historique) × qte reçue. ' +
+      '<b>Couverture</b> = stock restant / consommation mensuelle moyenne (Etat_b2, ' + s.conso_mois + ' derniers mois). ' +
+      'Prix « Cher » si &gt; +' + s.prix_cher + ' % ; « Sur-stock » si couverture &gt; ' + s.couv_sur + ' mois ; ' +
+      '« Non rentable » = prix cher <u>et</u> sur-stock.';
+  }
+
+  function filteredRows() {
+    const q = $('bcsFilter').value.trim().toLowerCase();
+    const v = $('bcsVerdictFilter').value;
+    return state.rows.filter((r) =>
+      (!q || (r.cod_art + ' ' + (r.lib_art || '')).toLowerCase().includes(q)) && (!v || r.verdict.code === v));
+  }
+
+  function renderTable() {
+    const rows = filteredRows();
+    $('bcsBody').innerHTML = rows.length ? rows.map((r) => {
+      const tr = r.taux_reception;
+      return '<tr data-cod="' + esc(r.cod_art) + '" class="' + (selected === r.cod_art ? 'selected' : '') + '">' +
+        '<td><a href="' + esc(r.fiche_url) + '" target="_blank" class="fw-semibold text-decoration-none" title="Ouvrir la fiche de l\'article">' +
+        '<i class="bi bi-box-arrow-up-right small"></i> ' + esc(r.cod_art) + '</a></td>' +
+        '<td>' + esc(r.lib_art || '-') + '</td>' +
+        '<td class="text-end">' + nf(r.qte_cmd, 2) + '</td>' +
+        '<td class="text-end">' + nf(r.qte_rec, 2) + '</td>' +
+        '<td class="text-end ' + (tr != null && tr >= 100 ? 'text-success' : (tr ? 'text-warning' : 'text-danger')) + '">' + (tr == null ? '—' : nf(tr, 0) + ' %') + '</td>' +
+        '<td class="text-end">' + nf(r.pu_cmd_dzd, 3) + '</td>' +
+        '<td class="text-end fw-semibold">' + nf(r.pu_reel, 3) + '</td>' +
+        '<td class="text-end ' + pctCls(r.ecart_cmd_pct) + '">' + pct(r.ecart_cmd_pct) + '</td>' +
+        '<td class="text-end" title="' + (r.hist.n || 0) + ' achat(s) antérieur(s)">' + nf(r.hist.avg, 3) + '</td>' +
+        '<td class="text-end ' + pctCls(r.ecart_hist_pct) + '">' + pct(r.ecart_hist_pct) + '</td>' +
+        '<td class="text-end">' + nf(r.pump, 3) + '</td>' +
+        '<td class="text-end"><span class="badge bg-' + r.niveau_stock.color + (r.niveau_stock.color === 'warning' || r.niveau_stock.color === 'info' ? ' text-dark' : '') +
+        '" title="' + esc(r.niveau_stock.label) + '">' + nf(r.stock, 2) + '</span> <small class="text-muted">' + esc(r.unite_stock || '') + '</small></td>' +
+        '<td class="text-end">' + nf(r.couverture_mois, 1) + '</td>' +
+        '<td title="' + esc(r.verdict.reason) + '">' + badge(r.verdict) + '</td></tr>';
+    }).join('') : '<tr><td colspan="14" class="text-center text-muted py-3">Aucun article</td></tr>';
+    document.querySelectorAll('#bcsBody tr[data-cod]').forEach((tr) => {
+      tr.addEventListener('click', (ev) => { if (ev.target.closest('a')) return; selectArticle(tr.dataset.cod); });
+    });
+  }
+
+  function drawPrixChart() {
+    const rows = state.rows.filter((r) => r.pu_reel != null || r.pu_cmd_dzd != null).slice(0, 30);
+    const ds = (label, key, color, getter) => ({label: label, data: rows.map(getter), backgroundColor: color});
+    if (chartPrix) chartPrix.destroy();
+    chartPrix = new Chart($('bcsChartPrix'), {
+      type: 'bar',
+      data: {
+        labels: rows.map((r) => r.cod_art),
+        datasets: [
+          ds('PU commandé (DZD)', 'c', 'rgba(108,117,125,.75)', (r) => r.pu_cmd_dzd),
+          ds('PU réel reçu', 'r', 'rgba(25,135,84,.85)', (r) => r.pu_reel),
+          ds('PU moyen historique', 'h', 'rgba(13,110,253,.75)', (r) => r.hist.avg),
+          ds('PUMP actuel', 'p', 'rgba(255,193,7,.85)', (r) => r.pump)
+        ]
+      },
+      options: {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+        onClick: (evt, els) => { if (els.length) selectArticle(rows[els[0].index].cod_art); },
+        scales: {y: {beginAtZero: true}}}
+    });
+  }
+
+  function selectArticle(cod) {
+    selected = cod;
+    document.querySelectorAll('#bcsBody tr[data-cod]').forEach((tr) => tr.classList.toggle('selected', tr.dataset.cod === cod));
+    const r = state.rows.find((x) => x.cod_art === cod);
+    if (chartHist) { chartHist.destroy(); chartHist = null; }
+    if (!r) { $('bcsSelTitle').textContent = '—'; $('bcsSelLink').classList.add('d-none'); return; }
+    $('bcsSelTitle').textContent = r.cod_art;
+    $('bcsSelLink').href = r.fiche_url; $('bcsSelLink').classList.remove('d-none');
+    const h = r.history;
+    const labels = h.map((x) => (x.date || '') + ' · ' + x.doc);
+    chartHist = new Chart($('bcsChartHist'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {label: 'PU réel (DZD)', data: h.map((x) => x.pu), borderColor: 'rgba(13,110,253,1)', backgroundColor: 'rgba(13,110,253,.15)', tension: .2,
+            pointRadius: h.map((x) => x.current ? 7 : 3), pointBackgroundColor: h.map((x) => x.current ? '#dc3545' : '#0d6efd')},
+          {label: 'PUMP', data: h.map(() => r.pump), borderColor: 'rgba(255,193,7,1)', borderDash: [6, 4], pointRadius: 0},
+          {label: 'Moyenne hist.', data: h.map(() => r.hist.avg), borderColor: 'rgba(25,135,84,1)', borderDash: [2, 3], pointRadius: 0}
+        ]
+      },
+      options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {labels: {boxWidth: 12}}},
+        scales: {x: {ticks: {display: false}}}}
+    });
+    const det = (r.stock_details || []).map((d) => 'Nat. ' + esc(d.nat_stock || '-') + (d.val_art ? '/' + esc(d.val_art) : '') + ' : <b>' + nf(d.qte, 2) + '</b>').join(' &nbsp;|&nbsp; ');
+    $('bcsSelInfo').innerHTML =
+      '<div class="text-body">' + esc(r.lib_art || '') + '</div>' +
+      '<div>Point rouge = ce bon. Achats antérieurs : <b>' + r.hist.n + '</b> · min ' + nf(r.hist.min, 3) + ' · max ' + nf(r.hist.max, 3) +
+      (r.hist.last ? ' · dernier ' + nf(r.hist.last, 3) + ' (' + esc(r.hist.last_doc || '') + ')' : '') + '</div>' +
+      '<div>Coef. d\'approche (réel / cmd) : <b>' + nf(r.coef_approche, 3) + '</b> · Impact : <b class="' + (r.surcout > 0 ? 'text-danger' : 'text-success') + '">' + nf(r.surcout, 0) + ' DZD</b></div>' +
+      '<div>Conso. moy. / mois : <b>' + nf(r.conso_mensuelle, 2) + '</b> · Valeur stock : <b>' + nf(r.valeur_stock, 0) + '</b></div>' +
+      (det ? '<div>' + det + '</div>' : '');
+  }
+
+  function exportCsv() {
+    const head = ['COD_ART', 'Libelle', 'Qte_cmd', 'Qte_recue', 'Pct_reception', 'PU_cmd_DZD', 'PU_reel', 'Ecart_cmd_pct', 'PU_moy_hist', 'Ecart_hist_pct', 'PUMP', 'Stock_restant', 'Couverture_mois', 'Impact_DZD', 'Verdict'];
+    const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [head.join(';')].concat(filteredRows().map((r) => [r.cod_art, r.lib_art, r.qte_cmd, r.qte_rec, r.taux_reception, r.pu_cmd_dzd, r.pu_reel,
+      r.ecart_cmd_pct, r.hist.avg, r.ecart_hist_pct, r.pump, r.stock, r.couverture_mois, r.surcout, r.verdict.label].map(q).join(';')));
+    const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'stats_prix_' + state.bon.num_com + '.csv'; a.click();
+  }
+
+  $('bcsForm').addEventListener('submit', (e) => { e.preventDefault(); load($('bcsNum').value); });
+  $('bcsFilter').addEventListener('input', () => state && renderTable());
+  $('bcsVerdictFilter').addEventListener('change', () => state && renderTable());
+  $('bcsCsv').addEventListener('click', () => state && exportCsv());
+
+  let t = null;
+  $('bcsNum').addEventListener('input', function () {
+    clearTimeout(t);
+    const v = this.value.trim();
+    if (v.length < 2) return;
+    t = setTimeout(async () => {
+      try {
+        const r = await fetch(LIST_API + '?draw=1&start=0&length=12&search[value]=' + encodeURIComponent(v));
+        const d = await r.json();
+        $('bcsNumList').innerHTML = (d.data || []).map((x) => '<option value="' + esc(x.NUMERO_COM) + '">' + esc(x.LIB_FOURN || '') + '</option>').join('');
+      } catch (e) { /* ignoré */ }
+    }, 250);
+  });
+
+  const initial = $('bcsNum').value.trim();
+  if (initial) load(initial);
+})();
+</script>
+{% endblock %}

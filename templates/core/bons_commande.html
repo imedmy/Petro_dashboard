@@ -2064,7 +2064,7 @@ document.addEventListener('DOMContentLoaded', function() {
 (function () {
   const STOCK_URL = "{% url 'core:bc_api_stock' %}";
   const STATS_URL = "{% url 'core:bc_stats_prix' %}";
-  const FICHE_URL = "{% url 'articles:article_caracteristiques_with_cod' %}";
+  const FICHE_URL = "{% url 'articles:list' %}";
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const nf = (n, d) => (n == null || isNaN(n)) ? '-' : Number(n).toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d});
 

@@ -100,7 +100,7 @@ URL_RENAMES = [
     ("core:api_delete_article_image", "articles:api_delete_article_image"),
     # مسارات مكتوبة يدويًا داخل JavaScript
     ("/core/api/caracteristiques/", "/articles/api/caracteristiques/"),
-    ("/core/article-caracteristiques/", "/articles/article-caracteristiques/"),
+    ("/core/article-caracteristiques/", "/articles/"),
 ]
 
 

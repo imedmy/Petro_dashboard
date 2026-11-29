@@ -94,7 +94,7 @@ def _is_local_currency(lib_devise):
     lib = (lib_devise or "").strip().upper()
     if not lib:
         return True  # comme le template existant : DINARS par défaut
-    return lib.startswith("DINAR") or lib in ("DZD", "DA")
+    return lib.startswith("DINAR") or lib in ("TND", "TND")
 
 
 # ---------------------------------------------------------------------------

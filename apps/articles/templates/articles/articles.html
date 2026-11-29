@@ -1725,6 +1725,90 @@ function buildLikeCondition(value, operator) {
 }
 </script>
 
+<!-- PETRO_ARTICLE_DEEPLINK : ouverture de /articles/?cod_art=XXXX (depuis Bons de commande) -->
+<script>
+(function () {
+    'use strict';
+    var params = new URLSearchParams(window.location.search);
+    var code = (params.get('cod_art') || params.get('code') || '').trim();
+    if (!code) { return; }
+    var wantedTab = (params.get('tab') || '').trim().toLowerCase();
+    var TAB_MAP = {
+        stats: '#stats-tab', statistiques: '#stats-tab',
+        caract: '#caract-tab', caracteristiques: '#caract-tab',
+        codification: '#codification-tab', ai: '#ai-tab', ia: '#ai-tab',
+        related: '#related-tab', lies: '#related-tab'
+    };
+    var handled = false;
+
+    function toast(msg, type) {
+        if (typeof window.showToast === 'function') { window.showToast(msg, type || 'info'); }
+    }
+
+    // 1) Pré-remplir le formulaire de recherche AVANT l'initialisation du tableau
+    function prefill() {
+        var input = document.querySelector('input[name="cod_art"]');
+        if (input) { input.value = code; }
+        var op = document.querySelector('select.filter-operator[data-target="cod_art"]');
+        if (op) { op.value = 'exact'; }
+        // si le tableau est déjà initialisé (ordre inattendu) -> recharger
+        if (window.articlesApp && window.articlesApp.dataTable) {
+            window.articlesApp.dataTable.ajax.reload();
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', prefill);
+    } else {
+        prefill();
+    }
+
+    // 2) Après le 1er affichage du tableau : sélectionner la ligne de l'article
+    function onDraw() {
+        if (handled) { return; }
+        var api = window.articlesApp && window.articlesApp.dataTable;
+        if (!api) { return; }
+        handled = true;
+
+        var wanted = code.toUpperCase();
+        var node = null, total = 0;
+        api.rows().every(function () {
+            total++;
+            var d = this.data();
+            if (d && String(d.COD_ART || '').trim().toUpperCase() === wanted && !node) {
+                node = this.node();
+            }
+        });
+
+        if (!node) {
+            if (total === 0) {
+                toast('Article ' + code + ' introuvable', 'warning');
+            }
+            return;
+        }
+
+        // même comportement qu'un clic utilisateur : sélection + activation des onglets
+        window.jQuery(node).trigger('click');
+        try { node.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+
+        if (wantedTab && TAB_MAP[wantedTab] && window.bootstrap) {
+            var tabBtn = document.querySelector(TAB_MAP[wantedTab]);
+            if (tabBtn) {
+                window.bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+            }
+        }
+    }
+
+    function bindDraw(tries) {
+        if (window.jQuery) {
+            window.jQuery(document).on('draw.dt', '#articlesTable', onDraw);
+        } else if (tries < 100) {
+            setTimeout(function () { bindDraw(tries + 1); }, 50);
+        }
+    }
+    bindDraw(0);
+})();
+</script>
+
 <script src="{% static 'articles/js/articles-table.js' %}"></script>
 <script src="{% static 'articles/js/related-stats.js' %}"></script>
 <script src="{% static 'articles/js/ai-advice.js' %}"></script>
