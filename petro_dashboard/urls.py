@@ -25,6 +25,7 @@ urlpatterns = [
     path('users/', include('apps.users.urls', namespace='users')),
     # تضمين التطبيقات
     path('core/', include('core.urls', namespace='core')),
+    path('parametrage/', include('apps.parametrage.urls', namespace='parametrage')),  # [UPGRADE-STATS]
     path('accounts/', include('accounts.urls', namespace='accounts')),
     path('projets/', include('apps.projets.urls', namespace='projets')),
     # تعدد اللغات

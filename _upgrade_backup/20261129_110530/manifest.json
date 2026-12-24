@@ -1,0 +1,18 @@
+{
+  "created": [
+    "apps/articles/sql/optimisation_indexes.sql",
+    "apps/articles/stats_general.py",
+    "apps/articles/views_stats.py",
+    "apps/parametrage/templates/parametrage/index.html",
+    "apps/parametrage/templates/parametrage/liste.html"
+  ],
+  "modified": [
+    "apps/articles/templates/articles/statistiques.html",
+    "apps/parametrage/apps.py",
+    "apps/parametrage/urls.py",
+    "apps/parametrage/views.py",
+    "apps\\articles\\urls.py",
+    "petro_dashboard\\urls.py",
+    "templates\\base.html"
+  ]
+}

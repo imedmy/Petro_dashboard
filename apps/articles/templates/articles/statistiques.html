@@ -1,816 +1,443 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load static %}
+
+{% block title %}Statistiques & Historiques - Pétro Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.sg-page .sg-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem; }
+.sg-page .sg-head h2 { margin:0; font-size:1.5rem; }
+.sg-page .sg-head small { color:#6c757d; }
+.sg-filters .form-label { font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; color:#6c757d; font-weight:600; margin-bottom:.2rem; }
+.sg-presets .btn { --bs-btn-padding-y:.1rem; --bs-btn-padding-x:.5rem; --bs-btn-font-size:.75rem; }
+
+/* Onglets (même esprit que l'onglet Statistiques de /articles/) */
+.sg-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0; }
+.sg-tab { display:flex; align-items:center; gap:.5rem; background:#fff; border:1px solid #dee2e6; border-radius:10px;
+          padding:.45rem .8rem; cursor:pointer; transition:all .15s; font-size:.9rem; }
+.sg-tab:hover { border-color:#0d6efd; transform:translateY(-1px); box-shadow:0 2px 8px rgba(13,110,253,.15); }
+.sg-tab .sg-num { color:#fff; border-radius:6px; font-size:.7rem; font-weight:700; padding:2px 6px; }
+.sg-tab.active { border-color:#0d6efd; background:#eef4ff; box-shadow:0 2px 8px rgba(13,110,253,.2); font-weight:600; }
+.sg-tab.is-new::after { content:"NEW"; background:#dc3545; color:#fff; font-size:.55rem; padding:1px 5px; border-radius:8px; margin-left:2px; }
+
+.sg-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.75rem; margin-bottom:1rem; }
+.sg-kpi { background:#fff; border:1px solid #e9ecef; border-left:4px solid var(--c,#0d6efd); border-radius:10px; padding:.6rem .9rem; }
+.sg-kpi .lbl { font-size:.7rem; text-transform:uppercase; color:#6c757d; font-weight:600; }
+.sg-kpi .val { font-size:1.25rem; font-weight:700; }
+.sg-kpi .sub { font-size:.72rem; color:#6c757d; }
+
+.sg-table-wrap { max-height:620px; overflow:auto; border:1px solid #e9ecef; border-radius:10px; background:#fff; }
+.sg-table { margin:0; font-size:.83rem; }
+.sg-table thead th { position:sticky; top:0; background:#f8f9fa; z-index:2; white-space:nowrap; font-size:.72rem; text-transform:uppercase; color:#495057; }
+.sg-table th.sortable { cursor:pointer; user-select:none; }
+.sg-table th.sortable:hover { background:#e9ecef; }
+.sg-table th .arrow { opacity:.35; margin-left:3px; }
+.sg-table th.sorted .arrow { opacity:1; color:#0d6efd; }
+.sg-table td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.sg-table td.lib { max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sg-loading { position:relative; opacity:.45; pointer-events:none; }
+.sg-badge-type { font-size:.68rem; padding:.2em .55em; border-radius:6px; color:#fff; }
+.sg-progress { height:6px; min-width:70px; background:#e9ecef; border-radius:6px; overflow:hidden; }
+.sg-progress > div { height:100%; }
+.sg-status { font-size:.75rem; color:#6c757d; }
+.sg-chart-box { position:relative; height:300px; }
+.sg-only-cmd { display:none; }
+.sg-mode-cmd .sg-only-cmd { display:block; }
+.sg-mode-cmd .sg-no-cmd { display:none; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="p-4 bg-white rounded shadow-sm">
-    <h2><i class="bi bi-bar-chart"></i> Statistiques & Historiques des Articles</h2>
+<div class="container-fluid p-3 sg-page" id="sgRoot">
 
-    <!-- Formulaire de filtre -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form id="filterForm" class="row g-3">
-                <div class="col-md-6 col-lg-4">
-                    <label class="form-label">Code Article</label>
-                    <input type="text" id="articleInput" class="form-control"
-                           value="{% if cod_art %}{{ cod_art }} - {{ libelle_article }}{% endif %}"
-                           placeholder="Rechercher par code ou libellé"
-                           readonly>
-                    <input type="hidden" id="selectedCodArt" name="cod_art" value="{{ cod_art }}">
-                </div>
-				<!-- حقول جديدة -->
-				<div class="col-md-3 col-lg-2">
-					<label class="form-label">Nature Stock</label>
-					<select id="natStockSelect" class="form-select" name="nat_stock">
-						<option value="">Toutes</option>
-						<!-- سيتم تحميل القيم ديناميكيًا -->
-					</select>
-				</div>
-				<div class="col-md-3 col-lg-2">
-					<label class="form-label">Valeur Article</label>
-					<select id="valArtSelect" class="form-select" name="val_art">
-						<option value="">Toutes</option>
-						<!-- سيتم تحميل القيم ديناميكيًا -->
-					</select>
-				</div>
-                <div class="col-md-6 col-lg-4 d-flex align-items-end">
-                    <button type="button" id="openLookupBtn" class="btn btn-outline-secondary w-100">
-                        <i class="bi bi-search"></i> Choisir un article
-                    </button>
-                </div>
-                <div class="col-md-6 col-lg-2">
-                    <label class="form-label">Date Min</label>
-                    <input type="date" name="date_min" class="form-control" value="{{ date_min }}">
-                </div>
-                <div class="col-md-6 col-lg-2">
-                    <label class="form-label">Date Max</label>
-                    <input type="date" name="date_max" class="form-control" value="{{ date_max }}">
-                </div>
-				<div class="col-12 text-end mt-2">
-				<div class="form-check form-switch d-inline-block me-3">
-						<input class="form-check-input" type="checkbox" id="showChartCheckbox" checked>
-						<label class="form-check-label" for="showChartCheckbox">Afficher le graphique</label>
-				</div>
-					<button type="submit" class="btn btn-primary">Filtrer</button>
-				</div>
-            </form>
-        </div>
+  <div class="sg-head">
+    <div>
+      <h2><i class="bi bi-bar-chart-line text-primary"></i> Statistiques &amp; Historiques</h2>
+      <small>Vue globale de tous les articles — filtrez par nature, classe, centre de coût, fournisseur et période.</small>
     </div>
-			<!-- قسم معلومات المخزون (مخفي افتراضيًا) -->
-	<div id="stockInfoSection" class="alert alert-info mt-3">
-		<h5><i class="bi bi-box-seam"></i> Informations en temps réel</h5>
-		<ul class="mb-0">
-			<li><strong>Libellé :</strong> <span id="libelleDisplay">—</span></li>
-			<li><strong>Classe de coût :</strong> <span id="classeCoutDisplay">—</span></li>
-			<li><strong>Emplacement :</strong> <span id="emplacementDisplay">—</span></li>
-			<li><strong>Quantité en stock :</strong> <span id="qteSurstkDisplay">0.00</span></li>
-			<li><strong>PUMP :</strong> <span id="pumpDisplay">0.000</span> TND</li>
-		</ul>
-	</div>
-
-    {% if error %}
-        <div class="alert alert-danger">{{ error }}</div>
-    {% else %}
-        <!-- Onglets -->
-        <ul class="nav nav-tabs mb-4" id="statsTabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#achat" type="button" id="tab-achat">
-                    🛒 Achat
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#consommation" type="button" id="tab-consommation">
-                    ⛽ Consommation
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#entrees" type="button" id="tab-entrees">
-                    📥 Entrées
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#sorties" type="button" id="tab-sorties">
-                    📤 Sorties
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#retours" type="button" id="tab-retours">
-                    🔄 Retours
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#prestations" type="button" id="tab-prestations">
-                    🔧 Prestations
-                </button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#mouvements" type="button" id="tab-mouvements">
-                    📜 Fiche Mouvements
-                </button>
-            </li>
-        </ul>
-
-        <!-- Bouton d'exportation -->
-        <div class="d-flex justify-content-end mb-3">
-            <button id="exportExcelBtn" class="btn btn-success btn-sm">
-                <i class="bi bi-file-earmark-excel"></i> Exporter vers Excel
-            </button>
-        </div>
-
-        <!-- Contenu des onglets -->
-        <div class="tab-content" id="statsTabsContent">
-            <div class="tab-pane fade show active" id="achat">
-                <table id="table-achat" class="table table-hover dt-responsive" style="width:100%"></table>
-            </div>
-            <div class="tab-pane fade" id="consommation">
-                <table id="table-consommation" class="table table-hover dt-responsive" style="width:100%"></table>
-            </div>
-            <div class="tab-pane fade" id="entrees">
-				<!-- ملخص القيمة الإجمالية مع التواريخ -->
-				<div id="entreesSummary" class="alert alert-primary d-flex align-items-center mb-3" style="display:none;">
-					<i class="bi bi-currency-exchange fs-4 me-2"></i>
-					<div>
-						<h5 class="mb-0">Valeur Totale des Entrées</h5>
-						<p class="mb-0">
-							<strong id="totalValeurEntrees">0.000 TND</strong> 
-							pour la période du <span id="periodStart">—</span> au <span id="periodEnd">—</span>
-						</p>
-					</div>
-				</div>
-				<table id="table-entrees" class="table table-hover dt-responsive" style="width:100%"></table>
-			</div>
-            <div class="tab-pane fade" id="sorties">
-				<!-- ملخص القيمة الإجمالية للصادرات -->
-				<div id="sortiesSummary" class="alert alert-warning d-flex align-items-center mb-3" style="display:none;">
-					<i class="bi bi-currency-exchange fs-4 me-2"></i>
-					<div>
-						<h5 class="mb-0">Valeur Totale des Sorties</h5>
-						<p class="mb-0">
-							<strong id="totalValeurSorties">0.000 TND</strong> 
-							pour la période du <span id="periodStartSorties">—</span> au <span id="periodEndSorties">—</span>
-						</p>
-					</div>
-				</div>
-				<table id="table-sorties" class="table table-hover dt-responsive" style="width:100%"></table>
-			</div>
-            <div class="tab-pane fade" id="retours">
-                <table id="table-retours" class="table table-hover dt-responsive" style="width:100%"></table>
-            </div>
-            <div class="tab-pane fade" id="prestations">
-                <table id="table-prestations" class="table table-hover dt-responsive" style="width:100%"></table>
-            </div>
-            <div class="tab-pane fade" id="mouvements">
-                <table id="table-mouvements" class="table table-hover dt-responsive" style="width:100%"></table>
-            </div>
-        </div>
-
-        <!-- Graphique dynamique -->
-        <div id="chartSection" class="card shadow-sm mt-5" style="display:none;">
-            <div class="card-header bg-info text-white">
-                <i class="bi bi-graph-up"></i> <span id="chartTitle">Évolution</span>
-            </div>
-            <div class="card-body">
-                <canvas id="dynamicChart" height="100"></canvas>
-            </div>
-        </div>
-    {% endif %}
-</div>
-
-<!-- Modal de recherche -->
-<div class="modal fade" id="lookupModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Rechercher un article</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <input type="text" id="lookupSearch" class="form-control mb-3" placeholder="Rechercher...">
-                <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead>
-                            <tr>
-                                <th>Code Article</th>
-                                <th>Libellé</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="lookupResults">
-                            <tr><td colspan="3">Entrez un terme de recherche.</td></tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
-            </div>
-        </div>
+    <div class="d-flex gap-2 align-items-center">
+      <span class="sg-status" id="sgStatus"></span>
+      <button class="btn btn-success btn-sm" id="sgExport"><i class="bi bi-file-earmark-excel"></i> Exporter Excel</button>
     </div>
+  </div>
+
+  <!-- ===== Filtres (sans Code Article) ===== -->
+  <div class="card shadow-sm sg-filters mb-2">
+    <div class="card-body py-3">
+      <form id="sgForm" class="row g-2 align-items-end" autocomplete="off">
+        <div class="col-6 col-md-3 col-xl-2 sg-no-cmd">
+          <label class="form-label">Nature Stock</label>
+          <select id="fNat" class="form-select form-select-sm"><option value="">Toutes</option></select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2 sg-no-cmd">
+          <label class="form-label">Valeur Article</label>
+          <select id="fVal" class="form-select form-select-sm"><option value="">Toutes</option></select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2 sg-no-cmd">
+          <label class="form-label">Classe de coût</label>
+          <select id="fClasse" class="form-select form-select-sm"><option value="">Toutes</option></select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2 sg-no-cmd">
+          <label class="form-label">Centre de coût</label>
+          <select id="fCentre" class="form-select form-select-sm"><option value="">Tous</option></select>
+        </div>
+
+        <div class="col-12 col-md-6 col-xl-4 sg-only-cmd">
+          <label class="form-label">Fournisseur</label>
+          <input id="fFourn" list="dlFourn" class="form-control form-control-sm" placeholder="Code ou nom du fournisseur…">
+          <datalist id="dlFourn"></datalist>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2 sg-only-cmd">
+          <label class="form-label">État de réception</label>
+          <select id="fEtat" class="form-select form-select-sm">
+            <option value="all">Tous</option>
+            <option value="a_recevoir">À recevoir (non reçu + partiel)</option>
+            <option value="non_recu">Non reçu</option>
+            <option value="partiel">Partiellement reçu</option>
+            <option value="solde">Soldé</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3 col-xl-2 sg-only-cmd">
+          <label class="form-label">&nbsp;</label>
+          <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="fAnnul"><label class="form-check-label small" for="fAnnul">Inclure annulées</label></div>
+        </div>
+
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label">Date min</label>
+          <input type="date" id="fDmin" class="form-control form-control-sm" value="{{ date_min }}">
+        </div>
+        <div class="col-6 col-md-3 col-xl-2">
+          <label class="form-label">Date max</label>
+          <input type="date" id="fDmax" class="form-control form-control-sm" value="{{ date_max }}">
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+          <label class="form-label">Recherche (N° bon, code, libellé…)</label>
+          <input type="search" id="fSearch" class="form-control form-control-sm" placeholder="Tapez puis Entrée">
+        </div>
+        <div class="col-12 col-xl-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-funnel"></i> Filtrer</button>
+          <button type="button" id="sgReset" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-counterclockwise"></i></button>
+        </div>
+        <div class="col-12 sg-presets">
+          <span class="small text-muted me-1">Période :</span>
+          <button type="button" class="btn btn-outline-secondary" data-preset="30">30 jours</button>
+          <button type="button" class="btn btn-outline-secondary" data-preset="90">90 jours</button>
+          <button type="button" class="btn btn-outline-secondary" data-preset="year">Cette année</button>
+          <button type="button" class="btn btn-outline-secondary" data-preset="lastyear">Année précédente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Onglets ===== -->
+  <div class="sg-tabs" id="sgTabs">
+    <div class="sg-tab" data-tab="achat"><span class="sg-num bg-primary">01</span><i class="bi bi-cart text-primary"></i> Achat</div>
+    <div class="sg-tab" data-tab="consommation"><span class="sg-num bg-danger">02</span><i class="bi bi-fire text-danger"></i> Consommation</div>
+    <div class="sg-tab" data-tab="retours"><span class="sg-num bg-success">03</span><i class="bi bi-arrow-return-left text-success"></i> Retours</div>
+    <div class="sg-tab" data-tab="prestations"><span class="sg-num bg-info">04</span><i class="bi bi-tools text-info"></i> Prestations</div>
+    <div class="sg-tab" data-tab="mouvements"><span class="sg-num bg-secondary">05</span><i class="bi bi-list-columns-reverse text-secondary"></i> Mouvements</div>
+    <div class="sg-tab is-new" data-tab="commandees"><span class="sg-num bg-warning text-dark">06</span><i class="bi bi-bag-check text-warning"></i> Commandées</div>
+    <div class="sg-tab" data-tab="resume"><span class="sg-num bg-dark">07</span><i class="bi bi-pie-chart text-dark"></i> Résumé</div>
+  </div>
+
+  <div class="sg-kpis" id="sgKpis"></div>
+
+  <div class="row g-3">
+    <div class="col-12 col-xl-5">
+      <div class="card shadow-sm h-100">
+        <div class="card-header d-flex justify-content-between align-items-center py-2">
+          <span><i class="bi bi-graph-up"></i> <span id="sgChartTitle">Évolution mensuelle</span></span>
+          <div class="btn-group btn-group-sm" role="group" id="sgMetric">
+            <button type="button" class="btn btn-outline-primary active" data-metric="q">Quantité</button>
+            <button type="button" class="btn btn-outline-primary" data-metric="v">Valeur</button>
+          </div>
+        </div>
+        <div class="card-body"><div class="sg-chart-box"><canvas id="sgChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="col-12 col-xl-7">
+      <div class="card shadow-sm h-100">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-2 gap-2">
+          <span><i class="bi bi-table"></i> <span id="sgTableTitle">Détail</span> <span class="badge bg-secondary" id="sgTotalBadge">0</span></span>
+          <div class="d-flex align-items-center gap-2">
+            <label class="small text-muted mb-0">Lignes</label>
+            <select id="sgLen" class="form-select form-select-sm" style="width:auto">
+              <option>25</option><option>50</option><option>100</option><option>200</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body p-2">
+          <div class="alert alert-danger py-2 d-none" id="sgError"></div>
+          <div class="sg-table-wrap" id="sgTableWrap"><table class="table table-sm table-hover sg-table"><thead id="sgHead"></thead><tbody id="sgBody"></tbody></table></div>
+          <div class="d-flex justify-content-between align-items-center mt-2">
+            <span class="small text-muted" id="sgRange"></span>
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-outline-secondary" id="sgFirst" title="Première"><i class="bi bi-chevron-bar-left"></i></button>
+              <button class="btn btn-outline-secondary" id="sgPrev"><i class="bi bi-chevron-left"></i></button>
+              <span class="btn btn-light disabled" id="sgPageInfo">1 / 1</span>
+              <button class="btn btn-outline-secondary" id="sgNext"><i class="bi bi-chevron-right"></i></button>
+              <button class="btn btn-outline-secondary" id="sgLast" title="Dernière"><i class="bi bi-chevron-bar-right"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-
-<!-- Données آمنة للرسم البياني -->
-{{ months_json|json_script:"months-data" }}
-{{ quantities_json|json_script:"quantities-data" }}
-
 {% endblock %}
 
 {% block extra_js %}
-<!-- Bootstrap Bundle -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-<!-- jQuery -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-<!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<!-- DataTables -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.bootstrap5.min.css">
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
-
-<!-- SheetJS -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
 <script>
-// --- Constantes ---
-const AJAX_URL = "{% url 'articles:statistiques_ajax_view' %}";
-const EXPORT_URL = "{% url 'articles:api_export_stats_excel' %}";
-let dynamicChart = null;
-let tables = {};
-let showChart = true;
-let currentFilters = {
-    dateMin: '',
-    dateMax: ''
-};
-// --- Récupération du CSRF token ---
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
-const csrftoken = getCookie('csrftoken');
+(function () {
+  'use strict';
+  const URL_DATA = "{% url 'articles:api_stats_general' %}";
+  const URL_LOOKUPS = "{% url 'articles:api_stats_general_lookups' %}";
+  const URL_EXPORT = "{% url 'articles:api_stats_general_export' %}";
+  const $ = (id) => document.getElementById(id);
 
-// --- Initialisation après chargement complet ---
-document.addEventListener('DOMContentLoaded', function () {
-    // --- Initialisation du graphique initial ---
-    const monthsEl = document.getElementById('months-data');
-    const quantitiesEl = document.getElementById('quantities-data');
+  const state = { tab: "{{ active_tab }}", page: 1, sort: null, dir: 'desc', chart: null, metric: 'q', last: null, req: 0 };
+  const PALETTE = ['#0d6efd', '#dc3545', '#198754', '#0dcaf0', '#6c757d', '#fd7e14'];
+  const TYPE_COLOR = { 'Achat': '#0d6efd', 'Consommation': '#dc3545', 'Retour': '#198754', 'Prestation': '#0dcaf0' };
+  const TAB_TITLE = { achat: 'Achats', consommation: 'Consommation', retours: 'Retours', prestations: 'Prestations',
+                      mouvements: 'Mouvements (tous types)', commandees: 'Articles commandés', resume: 'Résumé par type' };
 
-    if (monthsEl && quantitiesEl) {
-        try {
-            const months = JSON.parse(monthsEl.textContent);
-            const quantities = JSON.parse(quantitiesEl.textContent);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const n = (v, d = 2) => (v == null || v === '') ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const dt = (s) => { if (!s) return '—'; const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s; };
+  const fmtInt = (v) => Number(v || 0).toLocaleString('fr-FR');
 
-            if (Array.isArray(months) && months.length > 0 && Array.isArray(quantities)) {
-                document.getElementById('chartSection').style.display = 'block';
-                initDynamicChart(months, quantities, 'consommation');
-            }
-        } catch (e) {
-            console.error("Erreur parsing données:", e);
-        }
-    }
+  // ---------- Colonnes par onglet ----------
+  const C = {
+    date: { k: 'date_b', t: 'Date', s: true, f: (r) => dt(r.date_b) },
+    bon: { k: 'numero_bon', t: 'N° Bon', s: true, f: (r) => esc(r.numero_bon) },
+    cod: { k: 'cod_art', t: 'Code art.', s: true, f: (r) => esc(r.cod_art) },
+    lib: { k: 'lib_art', t: 'Libellé', s: true, cls: 'lib', f: (r) => `<span title="${esc(r.lib_art)}">${esc(r.lib_art)}</span>` },
+    qte: { k: 'qte_mvt', t: 'Quantité', s: true, cls: 'num', f: (r) => n(r.qte_mvt) },
+    um: { k: null, t: 'Unité', f: (r) => esc(r.lib_um) },
+    nat: { k: 'nat_stock', t: 'Nature', s: true, f: (r) => esc(r.libelle_nature || r.nat_stock || '') },
+    cls: { k: 'class_cout', t: 'Classe coût', s: true, f: (r) => r.class_cout ? `<span title="${esc(r.lib_cl_c)}">${esc(r.class_cout)}</span>` : '—' },
+    ctr: { k: 'centr_cout', t: 'Centre', s: true, f: (r) => r.centr_cout ? `<span title="${esc(r.lib_centre)}">${esc(r.centr_cout)}${r.lib_centre ? ' · ' + esc(r.lib_centre) : ''}</span>` : '—' },
+    pu: { k: null, t: 'P.U (TND)', cls: 'num', f: (r) => n(r.pu, 3) },
+    val: { k: null, t: 'Valeur (TND)', cls: 'num', f: (r) => n(r.valeur, 3) + (r.valeur_estimee ? ' <sup title="Estimée au PUMP actuel">~</sup>' : '') },
+    bc: { k: 'doc_ref', t: 'N° BC', s: true, f: (r) => esc(r.doc_ref || '') },
+    type: { k: 'type', t: 'Type', s: true, f: (r) => `<span class="sg-badge-type" style="background:${TYPE_COLOR[r.type] || '#6c757d'}">${esc(r.type)}</span>` },
+    sens: { k: null, t: 'Sens', f: (r) => r.sens === 'Entrée' ? '<span class="text-success">▲ Entrée</span>' : '<span class="text-danger">▼ Sortie</span>' },
+  };
+  const COLS = {
+    achat: [C.date, C.bon, C.cod, C.lib, C.qte, C.um, C.nat, C.cls, C.ctr, C.pu, C.val, C.bc],
+    consommation: [C.date, C.bon, C.cod, C.lib, C.qte, C.um, C.nat, C.cls, C.ctr, C.pu, C.val],
+    retours: [C.date, C.bon, C.cod, C.lib, C.qte, C.um, C.nat, C.cls, C.ctr, C.pu, C.val],
+    prestations: [C.date, C.bon, C.cod, C.lib, C.qte, C.um, C.nat, C.cls, C.ctr, C.pu, C.val],
+    mouvements: [C.type, C.sens, C.date, C.bon, C.cod, C.lib, C.qte, C.um, C.nat, C.cls, C.ctr, C.val],
+    commandees: [
+      { k: 'numero_com', t: 'N° BC', s: true, f: (r) => esc(r.numero_com) + (r.annulee ? ' <span class="badge bg-secondary">Annulée</span>' : '') },
+      { k: 'date_com', t: 'Date BC', s: true, f: (r) => dt(r.date_com) },
+      { k: 'lib_fourn', t: 'Fournisseur', s: true, cls: 'lib', f: (r) => `<span title="${esc(r.code_fourn)}">${esc(r.lib_fourn)}</span>` },
+      { k: 'cod_art', t: 'Code art.', s: true, f: (r) => esc(r.cod_art) },
+      { k: 'lib_art', t: 'Libellé', s: true, cls: 'lib', f: (r) => `<span title="${esc(r.lib_art)}">${esc(r.lib_art)}</span>` },
+      { k: null, t: 'Unité', f: (r) => esc(r.unite) },
+      { k: 'qte_cmd', t: 'Qté cmd', s: true, cls: 'num', f: (r) => n(r.qte_cmd) },
+      { k: 'qte_recue', t: 'Qté reçue', s: true, cls: 'num', f: (r) => n(r.qte_recue) },
+      { k: 'qte_restante', t: 'Reste', s: true, cls: 'num', f: (r) => `<strong class="${r.qte_restante > 0 ? 'text-danger' : 'text-success'}">${n(r.qte_restante)}</strong>` },
+      { k: null, t: '% reçu', f: (r) => `<div class="sg-progress" title="${r.pct_recu}%"><div style="width:${r.pct_recu}%;background:${r.pct_recu >= 100 ? '#198754' : (r.pct_recu > 0 ? '#ffc107' : '#dc3545')}"></div></div>` },
+      { k: null, t: 'P.U moy.', cls: 'num', f: (r) => n(r.pu_moyen, 3) },
+      { k: 'montant_ht', t: 'Montant HT', s: true, cls: 'num', f: (r) => n(r.montant_ht, 3) },
+      { k: 'derniere_reception', t: 'Dern. récep.', s: true, f: (r) => dt(r.derniere_reception) },
+      { k: 'statut', t: 'Statut', s: true, f: (r) => `<span class="badge ${['bg-danger', 'bg-warning text-dark', 'bg-success'][r.statut_code]}">${esc(r.statut)}</span>` },
+    ],
+  };
 
-    // --- Écouteurs d'événements ---
-
-    // Bouton "Choisir un article"
-    document.getElementById('openLookupBtn')?.addEventListener('click', openLookupPanel);
-
-    // Bouton d'export Excel
-    document.getElementById('exportExcelBtn')?.addEventListener('click', exportCurrentTabToExcel);
-
-    // Formulaire de filtre
-    document.getElementById('filterForm')?.addEventListener('submit', function(e) {
-         e.preventDefault();
-    // قراءة حالة الـ checkbox
-		showChart = document.getElementById('showChartCheckbox')?.checked ?? true;
-
-		const activeTab = document.querySelector('.nav-link.active[data-bs-toggle="tab"]');
-		const tabId = activeTab?.id.replace('tab-', '');
-		if (tabId) loadTab(tabId);
-    });
-
-    // Onglets
-    document.querySelectorAll('[id^="tab-"]').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const tabName = this.id.replace('tab-', '');
-            loadTab(tabName);
-        });
-    });
-});
-
-// --- Fonction de recherche d'article ---
-function openLookupPanel() {
-    const modalElement = document.getElementById('lookupModal');
-    if (!modalElement) return;
-
-    const modal = new bootstrap.Modal(modalElement);
-    document.getElementById('lookupSearch').value = '';
-    document.getElementById('lookupResults').innerHTML = '<tr><td colspan="3">Recherche...</td></tr>';
-    modal.show();
-
-    document.getElementById('lookupSearch').focus();
-
-    const handleInput = debounce(() => {
-        const query = document.getElementById('lookupSearch').value.trim();
-        if (!query) return;
-
-        fetch(`{% url 'articles:api_articles' %}?q=${encodeURIComponent(query)}`)
-            .then(r => r.json())
-            .then(data => {
-                const tbody = document.getElementById('lookupResults');
-                tbody.innerHTML = '';
-
-                if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="3">Aucun article trouvé.</td></tr>';
-                    return;
-                }
-
-                data.forEach(art => {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${escapeHtml(art.id)}</td>
-                        <td>${escapeHtml(art.nom)}</td>
-                        <td>
-                            <button class="btn btn-sm btn-primary select-article-btn"
-                                    data-cod="${escapeHtml(art.id)}"
-                                    data-libelle="${escapeHtml(art.nom)}">
-                                Sélectionner
-                            </button>
-                        </td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-
-                // Ajouter les écouteurs
-                document.querySelectorAll('.select-article-btn').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        selectArticle(this.dataset.cod, this.dataset.libelle);
-                    });
-                });
-            })
-            .catch(err => {
-                console.error("Erreur API articles:", err);
-                document.getElementById('lookupResults').innerHTML = '<tr><td colspan="3">Erreur de chargement.</td></tr>';
-            });
-    }, 300);
-
-    document.getElementById('lookupSearch').replaceWith(document.getElementById('lookupSearch').cloneNode(true));
-    const newInput = document.getElementById('lookupSearch');
-    newInput.addEventListener('input', handleInput);
-    newInput.focus();
-}
-
-// --- Sélectionner un article ---
-function selectArticle(cod, libelle) {
-    // تحديث الحقول
-    const input = document.getElementById('articleInput');
-    const hidden = document.getElementById('selectedCodArt');
-    if (input) input.value = `${cod} - ${libelle}`;
-    if (hidden) hidden.value = cod;
-
-    const stockDiv = document.getElementById('stockInfoSection');
-    if (stockDiv) {
-        stockDiv.style.display = 'none'; // إخفاء مؤقت أثناء التحميل
-    }
-
-    // جلب البيانات
-    fetch(`{% url 'articles:api_stock_info' %}?cod_art=${encodeURIComponent(cod)}`)
-        .then(response => response.json())
-        .then(data => {
-            // تحديث العناصر الفردية
-            const update = (id, value) => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = value;
-            };
-
-            update('libelleDisplay', data.libelle_article || '—');
-            update('classeCoutDisplay', data.classe_cout || '—');
-            update('emplacementDisplay', data.emplacement || '—');
-            update('qteSurstkDisplay', data.qte_surstk ? parseFloat(data.qte_surstk).toFixed(2) : '0.00');
-            update('pumpDisplay', data.pump ? parseFloat(data.pump).toFixed(3) : '0.000');
-
-            // إظهار القسم
-            if (stockDiv) {
-                stockDiv.style.display = 'block';
-            }
-        })
-        .catch(err => {
-            console.error("Erreur chargement stock:", err);
-            if (stockDiv) {
-                stockDiv.style.display = 'none'; // أو عرض رسالة خطأ
-            }
-        });
-
-    // إغلاق النافذة
-    const modal = bootstrap.Modal.getInstance(document.getElementById('lookupModal'));
-    if (modal) modal.hide();
-}
-
-// تحميل قوائم Nature Stock و Valeur Article عند التحميل
-function loadDropdowns() {
-    // تحميل Nature Stock
-    fetch('{% url "core:nature_stock_list" %}?format=json')
-        .then(r => r.json())
-        .then(data => {
-            const select = document.getElementById('natStockSelect');
-            select.innerHTML = '<option value="">Toutes</option>';
-            data.forEach(item => {
-                const option = document.createElement('option');
-                option.value = item.code_nature;
-                option.textContent = `${item.code_nature} - ${item.libelle_nature}`;
-                select.appendChild(option);
-            });
-        });
-
-    // تحميل Valeur Article
-    fetch('{% url "core:valeur_article_list" %}?format=json')
-        .then(r => r.json())
-        .then(data => {
-            const select = document.getElementById('valArtSelect');
-            select.innerHTML = '<option value="">Toutes</option>';
-            data.forEach(item => {
-                const option = document.createElement('option');
-                option.value = item.code_valeur;
-                option.textContent = `${item.code_valeur} - ${item.libelle_valeur}`;
-                select.appendChild(option);
-            });
-        });
-}
-
-// استدعاء التحميل عند بدء التشغيل
-loadDropdowns();
-
-// --- Échappement HTML ---
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// --- Debounce ---
-function debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
-    };
-}
-
-// --- Chargement DataTable ---
-// --- Chargement DataTable ---
-function loadTab(tabName) {
-    const codArt = document.getElementById('selectedCodArt')?.value || '';
-    const natStock = document.getElementById('natStockSelect')?.value || '';
-    const valArt = document.getElementById('valArtSelect')?.value || '';
-    const dateMin = document.querySelector('[name="date_min"]')?.value || '';
-    const dateMax = document.querySelector('[name="date_max"]')?.value || '';
-
-    // Sauvegarder les filtres actuels
-    currentFilters.dateMin = dateMin;
-    currentFilters.dateMax = dateMax;
-
-    const tableId = `table-${tabName}`;
-    const $table = $(`#${tableId}`);
-
-    // Détruire l'ancien tableau s'il existe
-    if (tables[tabName]) {
-        tables[tabName].destroy();
-        $table.empty();
-    }
-
-    // Créer le nouveau tableau
-    tables[tabName] = $table.DataTable({
-        processing: true,
-        serverSide: true,
-        searching: true,
-        ordering: true,
-        responsive: true,
-        ajax: {
-            url: AJAX_URL,
-            type: "GET",
-            data: { 
-                tab: tabName, 
-                cod_art: codArt, 
-                nat_stock: natStock,
-                val_art: valArt,
-                date_min: dateMin, 
-                date_max: dateMax 
-            },
-            dataSrc: "data"
-        },
-        columns: getDataColumns(tabName),
-        language: {
-            url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/fr-FR.json"
-        },
-        drawCallback: function(settings) {
-			if (settings.json) {
-				const response = settings.json; // ← اسم فريد
-				
-				// === Entrées ===
-				if (tabName === 'entrees') {
-					const summaryDiv = document.getElementById('entreesSummary');
-					if (summaryDiv) {
-						const totalElement = document.getElementById('totalValeurEntrees');
-						if (totalElement) {
-							const total = parseFloat(response.total_valeur || 0);
-							totalElement.textContent = `${total.toFixed(3)} TND`;
-						}
-						
-						const periodStart = document.getElementById('periodStart');
-						const periodEnd = document.getElementById('periodEnd');
-						if (periodStart && periodEnd) {
-							periodStart.textContent = formatDate(currentFilters.dateMin);
-							periodEnd.textContent = formatDate(currentFilters.dateMax);
-						}
-						
-						summaryDiv.style.display = 'flex';
-					}
-				}
-				
-				// === Sorties ===
-				if (tabName === 'sorties') {
-					const summaryDiv = document.getElementById('sortiesSummary');
-					if (summaryDiv) {
-						const totalElement = document.getElementById('totalValeurSorties');
-						if (totalElement) {
-							const total = parseFloat(response.total_valeur_sorties || 0);
-							totalElement.textContent = `${total.toFixed(3)} TND`;
-						}
-						
-						const periodStart = document.getElementById('periodStartSorties');
-						const periodEnd = document.getElementById('periodEndSorties');
-						if (periodStart && periodEnd) {
-							periodStart.textContent = formatDate(currentFilters.dateMin);
-							periodEnd.textContent = formatDate(currentFilters.dateMax);
-						}
-						
-						summaryDiv.style.display = 'flex';
-					}
-				}
-
-				// ... باقي كود الرسم البياني ...
-				const months = response.months || [];
-				const quantities = response.quantities || null;
-				const datasets = response.datasets || null;
-
-				const hasChartData = (quantities && quantities.length > 0) || (datasets && datasets.length > 0);
-				const shouldShowChart = showChart && hasChartData;
-				document.getElementById('chartSection').style.display = shouldShowChart ? 'block' : 'none';
-
-				if (shouldShowChart) {
-					const titles = {
-						'entrees': 'Évolution de la Valeur des Entrées',
-						'sorties': 'Évolution de la Valeur des Sorties',
-						'achat': 'Évolution des Achats (Quantité)',
-						'consommation': 'Évolution de la Consommation',
-						'mouvements': 'Évolution des Mouvements par Type',
-						default: `Évolution des ${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`
-					};
-
-					document.getElementById('chartTitle').textContent = 
-						titles[tabName] || titles.default;
-
-					initDynamicChart(months, quantities, datasets, tabName);
-				}
-			}
-		}
-    });
-}
-
-// Fonction utilitaire pour formater les dates
-function formatDate(dateString) {
-    if (!dateString) return '—';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-    });
-}
-
-// --- Colonnes selon l'onglet ---
-function getDataColumns(tabName) {
-    const baseCols = [
-        { data: 'type', title: 'Type' },
-        { 
-            data: 'date_b', title: 'Date', 
-            render: function(d) {
-                return d ? new Date(d).toLocaleDateString() : '-';
-            } 
-        },
-        {  data: 'numero_bon', title: 'N° Bon' },
-        {  data: 'lib_art', title: 'Libellé' },
-        { 
-            data: 'qte_mvt', title: 'Quantité', 
-            render: function(d) {
-                return d ? parseFloat(d).toFixed(2) : '0.00';
-            } 
-        },
-		{  data: 'sens', title: 'Sens' }
-    ];
-
-    switch (tabName) {
-        case 'achat':
-            return baseCols.concat([
-                { 
-					data: 'PU', title: 'Prix Unitaire',
-					render: function(d) {
-						return d ? parseFloat(d).toFixed(3) : '0.000';
-					}
-				},
-				{  data: 'doc_ref', title: 'N° BC' },
-				{  
-					data: 'date_ref', 
-					title: 'Date BC',
-					render: function(d) {
-						if (!d) return '-';
-						const date = new Date(d);
-						return isNaN(date.getTime()) ? '-' : date.toLocaleDateString('fr-FR');
-					}
-				}
-            ]);
-
-        case 'consommation':
-            return baseCols.concat([
-                { data: 'VALEUR', title: 'Valeur' }
-            ]);
-
-        case 'sorties':
-            return [
-                ...baseCols,
-                { data: 'unite', title: 'Unité' },
-                { data: 'centre', title: 'Centre' },
-                { data: 'PU', title: 'P.U (TND)',
-						render: function(d) {
-                        return parseFloat(d || 0).toFixed(3);
-                    } 				},
-                { 
-                    data: 'MONTANT', 
-                    title: 'Montant (TND)', 
-                    render: function(d) {
-                        return parseFloat(d || 0).toFixed(3);
-                    } 
-                }
-            ];
-
-        case 'entrees':
-            // نبدأ من baseCols ثم نضيف الأعمدة الإضافية
-            <!-- const entreesCols = [...baseCols]; -->
-            <!-- entreesCols.push({  -->
-                <!-- data: 'MONTANT',  -->
-                <!-- title: 'Montant (DA)',  -->
-                <!-- render: function(d) { -->
-                    <!-- return parseFloat(d || 0).toFixed(2); -->
-                <!-- }  -->
-            <!-- }); -->
-            <!-- return entreesCols; -->
-			return baseCols.concat([
-                { 
-					data: 'valeur_tot', title: 'Valeur',
-					render: function(d) {
-						return d ? parseFloat(d).toFixed(3) : '0.000';
-					}
-				},
-				{  data: 'doc_ref', title: 'N° BC' },
-				{  
-					data: 'date_ref', 
-					title: 'Date BC',
-					render: function(d) {
-						if (!d) return '-';
-						const date = new Date(d);
-						return isNaN(date.getTime()) ? '-' : date.toLocaleDateString('fr-FR');
-					}
-				}
-            ])
-
-        default:
-            return baseCols;
-    }
-}
-
-// --- Graphique dynamique ---
-function initDynamicChart(months, quantities, datasets, tabName) {
-    const ctx = document.getElementById('dynamicChart');
-    if (!ctx) return;
-
-    // تدمير الرسم السابق أولًا
-    if (dynamicChart) {
-        dynamicChart.destroy();
-    }
-
-    // خرائط التسميات
-    const labelsMap = {
-        'achat': 'Quantité Achetée',
-        'consommation': 'Quantité Consommée',
-        'entrees': 'Valeur des Entrées',
-        'sorties': 'Valeur des Sorties',
-        'retours': 'Quantité Retournée',
-        'prestations': 'Quantité Prestée',
-        'mouvements': 'Évolution des Mouvements'
-    };
-
-    const yAxisLabels = {
-        'entrees': 'Valeur (TND)',
-        'sorties': 'Valeur (TND)',
-        default: 'Quantité'
-    };
-
-    const yAxisLabel = yAxisLabels[tabName] || yAxisLabels.default;
-
-    let chartData;
-
-    if (datasets && Array.isArray(datasets)) {
-        // وضع متقدم: عدة منحنيات (مثل mouvements)
-        chartData = {
-            labels: months,
-            datasets: datasets
-        };
-    } else if (Array.isArray(quantities)) {
-        // وضع بسيط: منحنى واحد
-        chartData = {
-            labels: months,
-            datasets: [{
-                label: labelsMap[tabName] || 'Valeur',
-                data: quantities,
-                backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                borderColor: '#0d6efd',
-                borderWidth: 2,
-                fill: true,
-                tension: 0.3,
-                pointBackgroundColor: '#0d6efd'
-            }]
-        };
+  // ---------- Filtres ----------
+  function params(extra) {
+    const p = new URLSearchParams();
+    const set = (k, v) => { if (v !== '' && v != null) p.set(k, v); };
+    if (state.tab === 'commandees') {
+      let f = $('fFourn').value.trim();
+      const m = f.match(/^(.+?)\s+[—-]\s+/);   // "CODE — Libellé" -> CODE
+      if (m) f = m[1];
+      set('fournisseur', f); set('etat', $('fEtat').value);
+      if ($('fAnnul').checked) p.set('inclure_annulees', '1');
     } else {
-        console.error("لا توجد بيانات صالحة للرسم البياني");
-        return;
+      set('nat_stock', $('fNat').value); set('val_art', $('fVal').value);
+      set('classe_cout', $('fClasse').value); set('centre_cout', $('fCentre').value);
     }
+    set('date_min', $('fDmin').value); set('date_max', $('fDmax').value); set('search', $('fSearch').value.trim());
+    p.set('tab', state.tab);
+    Object.keys(extra || {}).forEach((k) => set(k, extra[k]));
+    return p;
+  }
 
-    dynamicChart = new Chart(ctx, {
-        type: 'line',
-        data: chartData,
-        options: {
-            responsive: true,
-            plugins: { 
-                legend: { display: true } 
-            },
-            scales: {
-                y: { 
-                    beginAtZero: true, 
-                    title: { display: true, text: yAxisLabel }
-                },
-                x: { 
-                    title: { display: true, text: 'Mois' } 
-                }
-            }
-        }
+  function fillSelect(sel, items, labelFn) {
+    const first = sel.options[0];
+    sel.innerHTML = ''; sel.appendChild(first);
+    items.forEach((it) => { const o = document.createElement('option'); o.value = it.code; o.textContent = labelFn(it); sel.appendChild(o); });
+  }
+  async function loadLookups() {
+    try {
+      const r = await fetch(URL_LOOKUPS, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json();
+      fillSelect($('fNat'), d.natures || [], (x) => `${x.code} - ${x.label}`);
+      fillSelect($('fVal'), d.valeurs || [], (x) => `${x.code} - ${x.label}`);
+      fillSelect($('fClasse'), d.classes || [], (x) => `${x.code} - ${x.label}`);
+      fillSelect($('fCentre'), d.centres || [], (x) => `${x.code} - ${x.label}`);
+      $('dlFourn').innerHTML = (d.fournisseurs || []).map((x) => `<option value="${esc(x.code)} — ${esc(x.label)}"></option>`).join('');
+    } catch (e) { console.warn('lookups', e); }
+  }
+
+  // ---------- Rendu ----------
+  function renderKpis(d) {
+    const k = d.kpis || {}; let h = '';
+    const card = (c, l, v, s) => `<div class="sg-kpi" style="--c:${c}"><div class="lbl">${l}</div><div class="val">${v}</div>${s ? `<div class="sub">${s}</div>` : ''}</div>`;
+    if (d.tab === 'commandees') {
+      h = card('#0d6efd', 'Lignes articles', fmtInt(k.count), `${fmtInt(k.commandes)} bon(s) de commande`)
+        + card('#6c757d', 'Qté commandée', n(k.qty, 0), `reçue : ${n(k.recue, 0)}`)
+        + card('#dc3545', 'Reste à recevoir', n(k.reste, 0), `${fmtInt(k.non_recu)} non reçus · ${fmtInt(k.partiel)} partiels`)
+        + card('#198754', 'Soldés', fmtInt(k.solde), 'lignes entièrement reçues')
+        + card('#fd7e14', 'Montant HT', n(k.montant, 3) + ' TND', '');
+    } else if (d.tab === 'resume') {
+      h = card('#0d6efd', 'Mouvements', fmtInt(k.count), 'toutes catégories')
+        + card('#198754', 'Valeur des entrées', n(k.entrees, 3), 'TND (achats + retours)')
+        + card('#dc3545', 'Valeur des sorties', n(k.sorties, 3), 'TND (conso + prestations)')
+        + card('#6f42c1', 'Solde', n(k.solde, 3), 'entrées − sorties');
+    } else if (d.tab === 'mouvements') {
+      h = card('#0d6efd', 'Mouvements', fmtInt(k.count), 'sur la période');
+    } else {
+      h = card('#0d6efd', 'Mouvements', fmtInt(k.count), 'sur la période')
+        + card('#6c757d', 'Quantité totale', n(k.qty, 2), '')
+        + card('#198754', 'Valeur totale', n(k.value, 3) + ' TND', d.tab === 'achat' ? 'valeur réelle' : 'estimée au PUMP actuel');
+    }
+    $('sgKpis').innerHTML = h;
+  }
+
+  function renderChart(d) {
+    const ctx = $('sgChart'); if (!ctx || !window.Chart || !d.chart) return;
+    if (state.chart) state.chart.destroy();
+    const metric = (d.tab === 'commandees' && state.metric === 'v') ? 'v' : state.metric;
+    const series = d.chart.series || [];
+    const multi = series.length > 1;
+    state.chart = new Chart(ctx, {
+      type: multi || d.tab === 'commandees' ? 'bar' : 'line',
+      data: {
+        labels: d.chart.labels,
+        datasets: series.map((s, i) => {
+          const color = TYPE_COLOR[s.name] || PALETTE[i % PALETTE.length];
+          return { label: s.name, data: s[metric], backgroundColor: color + (multi ? 'cc' : '33'), borderColor: color, borderWidth: 2, fill: !multi, tension: .3 };
+        }),
+      },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                 scales: { y: { beginAtZero: true, title: { display: true, text: metric === 'q' ? 'Quantité' : 'Valeur (TND)' } } },
+                 plugins: { legend: { display: multi || d.tab === 'commandees' } } },
     });
-}
+    $('sgChartTitle').textContent = 'Évolution mensuelle — ' + (TAB_TITLE[d.tab] || '');
+  }
 
+  function renderTable(d) {
+    const head = $('sgHead'), body = $('sgBody');
+    if (d.tab === 'resume') {
+      head.innerHTML = '<tr><th>Type</th><th>Sens</th><th class="text-end">Nb mouvements</th><th class="text-end">Quantité</th><th class="text-end">Valeur (TND)</th></tr>';
+      body.innerHTML = (d.summary || []).map((s) => `<tr style="cursor:pointer" data-go="${s.tab}"><td><span class="sg-badge-type" style="background:${TYPE_COLOR[s.type]}">${esc(s.type)}</span></td>
+        <td>${s.sens === 'Entrée' ? '<span class="text-success">▲ Entrée</span>' : '<span class="text-danger">▼ Sortie</span>'}</td>
+        <td class="num">${fmtInt(s.count)}</td><td class="num">${n(s.qty)}</td><td class="num">${n(s.value, 3)}</td></tr>`).join('');
+      body.querySelectorAll('[data-go]').forEach((tr) => tr.addEventListener('click', () => switchTab(tr.dataset.go)));
+      $('sgRange').textContent = 'Cliquez sur une ligne pour voir le détail.';
+      return;
+    }
+    const cols = COLS[d.tab];
+    head.innerHTML = '<tr>' + cols.map((c) => {
+      const sorted = c.k && state.sort === c.k;
+      const arrow = sorted ? (state.dir === 'asc' ? '▲' : '▼') : '↕';
+      return `<th class="${c.s ? 'sortable' : ''} ${sorted ? 'sorted' : ''} ${c.cls === 'num' ? 'text-end' : ''}" ${c.s ? `data-sort="${c.k}"` : ''}>${c.t}${c.s ? `<span class="arrow">${arrow}</span>` : ''}</th>`;
+    }).join('') + '</tr>';
+    head.querySelectorAll('th.sortable').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (state.sort === k) state.dir = state.dir === 'asc' ? 'desc' : 'asc'; else { state.sort = k; state.dir = 'asc'; }
+      state.page = 1; load();
+    }));
+    body.innerHTML = d.rows.length ? d.rows.map((r) => '<tr>' + cols.map((c) => `<td class="${c.cls || ''}">${c.f(r)}</td>`).join('') + '</tr>').join('')
+                                   : `<tr><td colspan="${cols.length}" class="text-center text-muted py-4">Aucun résultat pour ces filtres.</td></tr>`;
+    const a = d.total ? (d.page - 1) * d.length + 1 : 0, b = Math.min(d.page * d.length, d.total);
+    $('sgRange').textContent = `${fmtInt(a)} – ${fmtInt(b)} sur ${fmtInt(d.total)}`;
+  }
 
+  function render(d) {
+    state.last = d;
+    renderKpis(d); renderChart(d); renderTable(d);
+    $('sgTableTitle').textContent = TAB_TITLE[d.tab] || 'Détail';
+    $('sgTotalBadge').textContent = fmtInt(d.tab === 'resume' ? (d.kpis || {}).count : d.total);
+    $('sgPageInfo').textContent = `${d.page} / ${d.pages}`;
+    const atFirst = d.page <= 1, atLast = d.page >= d.pages || d.tab === 'resume';
+    $('sgFirst').disabled = atFirst; $('sgPrev').disabled = atFirst; $('sgNext').disabled = atLast; $('sgLast').disabled = atLast;
+    $('sgStatus').textContent = `${d.elapsed_ms} ms${d.cached ? ' · cache' : ''}`;
+  }
 
+  async function load() {
+    const id = ++state.req;
+    $('sgTableWrap').classList.add('sg-loading'); $('sgError').classList.add('d-none');
+    try {
+      const p = params({ page: state.page, length: $('sgLen').value, sort: state.sort, dir: state.dir });
+      const r = await fetch(URL_DATA + '?' + p.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json();
+      if (id !== state.req) return;       // une requête plus récente existe
+      if (!r.ok || d.error) throw new Error((d.error || 'Erreur') + (d.detail ? ' — ' + d.detail : ''));
+      render(d);
+    } catch (e) {
+      $('sgError').textContent = e.message; $('sgError').classList.remove('d-none');
+    } finally { if (id === state.req) $('sgTableWrap').classList.remove('sg-loading'); }
+  }
 
+  function switchTab(tab) {
+    state.tab = tab; state.page = 1; state.sort = null; state.dir = 'desc';
+    document.querySelectorAll('.sg-tab').forEach((el) => el.classList.toggle('active', el.dataset.tab === tab));
+    $('sgRoot').classList.toggle('sg-mode-cmd', tab === 'commandees');
+    $('sgMetric').style.display = '';
+    const u = new URL(window.location); u.searchParams.set('tab', tab); history.replaceState(null, '', u);
+    load();
+  }
 
+  // ---------- Événements ----------
+  document.querySelectorAll('.sg-tab').forEach((el) => el.addEventListener('click', () => switchTab(el.dataset.tab)));
+  $('sgForm').addEventListener('submit', (e) => { e.preventDefault(); state.page = 1; load(); });
+  $('sgLen').addEventListener('change', () => { state.page = 1; load(); });
+  $('sgFirst').addEventListener('click', () => { state.page = 1; load(); });
+  $('sgPrev').addEventListener('click', () => { state.page = Math.max(1, state.page - 1); load(); });
+  $('sgNext').addEventListener('click', () => { state.page += 1; load(); });
+  $('sgLast').addEventListener('click', () => { state.page = (state.last && state.last.pages) || 1; load(); });
+  $('sgMetric').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    $('sgMetric').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    state.metric = b.dataset.metric; if (state.last) renderChart(state.last);
+  }));
+  ['fNat', 'fVal', 'fClasse', 'fCentre', 'fEtat', 'fAnnul'].forEach((id) => $(id).addEventListener('change', () => { state.page = 1; load(); }));
+  $('sgReset').addEventListener('click', () => {
+    ['fNat', 'fVal', 'fClasse', 'fCentre', 'fFourn', 'fSearch'].forEach((id) => { $(id).value = ''; });
+    $('fEtat').value = 'all'; $('fAnnul').checked = false;
+    const now = new Date(); $('fDmin').value = `${now.getFullYear()}-01-01`;
+    $('fDmax').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    state.page = 1; load();
+  });
+  const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+    const today = new Date(); let a = new Date(), z = today;
+    const v = b.dataset.preset;
+    if (v === '30' || v === '90') a = new Date(today.getTime() - Number(v) * 86400000);
+    else if (v === 'year') a = new Date(today.getFullYear(), 0, 1);
+    else if (v === 'lastyear') { a = new Date(today.getFullYear() - 1, 0, 1); z = new Date(today.getFullYear() - 1, 11, 31); }
+    $('fDmin').value = isoLocal(a); $('fDmax').value = isoLocal(z); state.page = 1; load();
+  }));
+  $('sgExport').addEventListener('click', () => {
+    if (state.tab === 'resume') { alert("Choisissez un onglet de détail pour exporter."); return; }
+    window.location = URL_EXPORT + '?' + params({ sort: state.sort, dir: state.dir }).toString();
+  });
 
-// --- Export Excel ---
-function exportCurrentTabToExcel() {
-    const activeTabButton = document.querySelector('.nav-link.active[data-bs-toggle="tab"]');
-    const tabName = activeTabButton?.id.replace('tab-', '');
-    if (!tabName) return alert("Sélectionnez un onglet.");
+  // Pré-remplissage depuis l'URL (liens depuis Paramétrage : ?tab=commandees&fournisseur=XXX ...)
+  function applyUrlParams() {
+    const q = new URLSearchParams(window.location.search);
+    const map = { nat_stock: 'fNat', val_art: 'fVal', classe_cout: 'fClasse', centre_cout: 'fCentre',
+                  fournisseur: 'fFourn', etat: 'fEtat', search: 'fSearch', date_min: 'fDmin', date_max: 'fDmax' };
+    Object.keys(map).forEach((k) => { if (q.get(k)) $(map[k]).value = q.get(k); });
+    if (q.get('inclure_annulees') === '1') $('fAnnul').checked = true;
+  }
 
-    const codArt = document.getElementById('selectedCodArt')?.value || '';
-    const dateMin = document.querySelector('[name="date_min"]')?.value || '';
-    const dateMax = document.querySelector('[name="date_max"]')?.value || '';
-
-    fetch(EXPORT_URL, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrftoken,
-        },
-        body: JSON.stringify({ tab: tabName, cod_art: codArt, date_min: dateMin, date_max: dateMax })
-    })
-    .then(r => r.blob())
-    .then(blob => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `Statistiques_${tabName}_${new Date().toISOString().slice(0,10)}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-    })
-    .catch(err => alert("Erreur d'exportation."));
-}
+  loadLookups().then(() => { applyUrlParams(); switchTab(state.tab); });
+})();
 </script>
 {% endblock %}

@@ -1,16 +1,22 @@
 from django.urls import path
 from . import views
+from . import views_stats  # [UPGRADE-STATS]
 
 app_name = 'articles'
 
 urlpatterns = [
+    # [UPGRADE-STATS] Statistiques & Historiques (vue globale)
+    path('statistiques/', views_stats.statistiques_page, name='statistiques'),
+    path('api/stats-general/', views_stats.api_stats_general, name='api_stats_general'),
+    path('api/stats-general/lookups/', views_stats.api_stats_general_lookups, name='api_stats_general_lookups'),
+    path('api/stats-general/export/', views_stats.api_stats_general_export, name='api_stats_general_export'),
     # =========================================
     # ✅ الصفحات الرئيسية
     # =========================================
     path('', views.articles_view, name='list'),
     path('caracteristiques/', views.gestion_caracteristiques, name='gestion_caracteristiques'),
     path('famille-codification/', views.famille_codification_view, name='famille_codification'),
-    path('statistiques/', views.statistiques_view, name='statistiques'),
+    # [UPGRADE-STATS] ancienne route désactivée : path('statistiques/', views.statistiques_view, name='statistiques'),
     path('recherche/', views.recherche_par_caracteristiques, name='recherche'),
     
     # صفحات إضافية للخصائص والترميز

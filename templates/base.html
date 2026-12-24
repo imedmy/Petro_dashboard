@@ -408,6 +408,11 @@
                         <a class="nav-link" href="{% url 'core:types_mouvement' %}"><i class="bi bi-arrow-repeat"></i> Types de Mouvements</a>
                         <a class="nav-link" href="{% url 'core:nature_stock_list' %}"><i class="bi bi-archive"></i> Nature du Stock</a>
                         <a class="nav-link" href="{% url 'core:valeur_article_list' %}"><i class="bi bi-percent"></i> Valeur d'Article</a>
+                        {# [UPGRADE-STATS] #}
+                        <a class="nav-link" href="{% url 'parametrage:liste' 'centres' %}"><i class="bi bi-diagram-3"></i> Centres de coût</a>
+                        <a class="nav-link" href="{% url 'parametrage:liste' 'classes' %}"><i class="bi bi-collection"></i> Classes de coût</a>
+                        <a class="nav-link" href="{% url 'parametrage:liste' 'fournisseurs' %}"><i class="bi bi-truck"></i> Fournisseurs</a>
+                        <a class="nav-link" href="{% url 'parametrage:index' %}"><i class="bi bi-grid"></i> Autres référentiels ERP</a>
                         <a class="nav-link" href="{% url 'core:etape_dossier_list' %}"><i class="bi bi-folder-check"></i> Étape de Dossier</a>
                         <a class="nav-link" href="{% url 'core:db_monitor' %}"><i class="bi bi-server"></i> Surveillance DB</a>
                     </nav>
@@ -423,7 +428,7 @@
                         <a class="nav-link" href="{% url 'articles:famille_codification' %}"><i class="bi bi-upc"></i> Codification</a>
                         <a class="nav-link" href="{% url 'articles:list' %}"><i class="bi bi-tag"></i> Assigner caractéristiques</a>
                         <a class="nav-link" href="{% url 'articles:recherche' %}"><i class="bi bi-search"></i> Recherche</a>
-                        <a class="nav-link" href="{% url 'articles:statistiques' %}"><i class="bi bi-bar-chart"></i> Statistiques</a>
+                        <a class="nav-link" href="{% url 'articles:statistiques' %}"><i class="bi bi-bar-chart"></i> Statistiques &amp; Historiques</a>
                     </nav>
                 </div>
                 <!-- Gestion des BC -->

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ meta.title }} - Paramétrage{% endblock %}
+
+{% block extra_css %}
+<style>
+.pr-table { font-size:.88rem; }
+.pr-table thead th { background:#f8f9fa; font-size:.72rem; text-transform:uppercase; color:#495057; white-space:nowrap; }
+.pr-table th.sortable { cursor:pointer; }
+.pr-table tbody tr { cursor:pointer; }
+.pr-loading { opacity:.45; pointer-events:none; }
+.pr-fields dt { font-size:.72rem; text-transform:uppercase; color:#6c757d; }
+.pr-fields dd { margin-bottom:.5rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-0"><i class="bi {{ meta.icon }}" style="color:{{ meta.color }}"></i> {{ meta.title }}</h2>
+      <small class="text-muted">{{ meta.desc }} <span class="badge bg-light text-secondary border">ERP · lecture seule</span></small>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'parametrage:index' %}"><i class="bi bi-grid"></i> Tous les référentiels</a>
+      <a class="btn btn-success btn-sm" id="prExport" href="#"><i class="bi bi-file-earmark-excel"></i> Exporter Excel</a>
+    </div>
+  </div>
+
+  <ul class="nav nav-pills mb-3 small">
+    {% for k, r in refs.items %}
+    <li class="nav-item"><a class="nav-link py-1 {% if k == ref %}active{% endif %}" href="{% url 'parametrage:liste' k %}"><i class="bi {{ r.icon }}"></i> {{ r.title }}</a></li>
+    {% endfor %}
+  </ul>
+
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <div class="row g-2 mb-2">
+        <div class="col-12 col-md-6 col-xl-4">
+          <input id="prSearch" type="search" class="form-control form-control-sm" placeholder="Rechercher par code ou libellé…">
+        </div>
+        <div class="col-auto ms-auto d-flex align-items-center gap-2">
+          <span class="small text-muted" id="prStatus"></span>
+          <select id="prLen" class="form-select form-select-sm" style="width:auto"><option>25</option><option>50</option><option>100</option><option>200</option></select>
+        </div>
+      </div>
+      <div class="alert alert-danger py-2 d-none" id="prError"></div>
+      <div class="table-responsive" id="prWrap">
+        <table class="table table-hover table-sm pr-table align-middle">
+          <thead id="prHead"></thead><tbody id="prBody"></tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="small text-muted" id="prRange"></span>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" id="prPrev"><i class="bi bi-chevron-left"></i></button>
+          <span class="btn btn-light disabled" id="prPageInfo">1 / 1</span>
+          <button class="btn btn-outline-secondary" id="prNext"><i class="bi bi-chevron-right"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Fiche détail -->
+<div class="modal fade" id="prModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="prModalTitle">Détail</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body" id="prModalBody"></div>
+      <div class="modal-footer" id="prModalFooter"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  const REF = "{{ ref }}";
+  const URL_LIST = "{% url 'parametrage:api_liste' ref %}";
+  const URL_EXPORT = "{% url 'parametrage:export' ref %}";
+  const URL_STATS = "{% url 'articles:statistiques' %}";
+  const $ = (id) => document.getElementById(id);
+  const st = { page: 1, sort: 'code', dir: 'asc', last: null, req: 0, timer: null };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dt = (s) => { if (!s) return '—'; const p = String(s).slice(0, 10).split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s; };
+  const num = (v, d = 0) => Number(v || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+  function head(kind) {
+    let h = `<th class="sortable" data-sort="code">Code ${st.sort === 'code' ? (st.dir === 'asc' ? '▲' : '▼') : ''}</th>
+             <th class="sortable" data-sort="label">Libellé ${st.sort === 'label' ? (st.dir === 'asc' ? '▲' : '▼') : ''}</th>`;
+    if (kind === 'centre' || kind === 'classe') h += '<th class="text-end">Mouvements (12 mois)</th><th>Dernier mouvement</th>';
+    if (kind === 'fournisseur') h += '<th class="text-end">Commandes</th><th>Dernière commande</th><th class="text-end">Total TTC</th>';
+    $('prHead').innerHTML = '<tr>' + h + '</tr>';
+    $('prHead').querySelectorAll('.sortable').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.sort; if (st.sort === k) st.dir = st.dir === 'asc' ? 'desc' : 'asc'; else { st.sort = k; st.dir = 'asc'; }
+      st.page = 1; load();
+    }));
+  }
+
+  function exportLink() { $('prExport').href = URL_EXPORT + '?q=' + encodeURIComponent($('prSearch').value.trim()); }
+
+  async function load() {
+    const id = ++st.req; $('prWrap').classList.add('pr-loading'); $('prError').classList.add('d-none'); exportLink();
+    const t0 = performance.now();
+    try {
+      const p = new URLSearchParams({ q: $('prSearch').value.trim(), page: st.page, length: $('prLen').value, sort: st.sort, dir: st.dir });
+      const r = await fetch(URL_LIST + '?' + p, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json(); if (id !== st.req) return;
+      if (!r.ok || d.error) throw new Error((d.error || 'Erreur') + (d.detail ? ' — ' + d.detail : ''));
+      st.last = d; head(d.usage_kind);
+      const k = d.usage_kind;
+      $('prBody').innerHTML = d.rows.length ? d.rows.map((x) => {
+        const u = x.usage || {}; let extra = '';
+        if (k === 'centre' || k === 'classe') extra = `<td class="text-end">${num(u.nb)}</td><td>${dt(u.last)}</td>`;
+        if (k === 'fournisseur') extra = `<td class="text-end">${num(u.nb)}</td><td>${dt(u.last)}</td><td class="text-end">${num(u.ttc, 3)}</td>`;
+        return `<tr data-code="${esc(x.code)}"><td><strong>${esc(x.code)}</strong></td><td>${esc(x.label)}</td>${extra}</tr>`;
+      }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Aucun résultat.</td></tr>';
+      $('prBody').querySelectorAll('tr[data-code]').forEach((tr) => tr.addEventListener('click', () => openDetail(tr.dataset.code)));
+      const a = d.total ? (d.page - 1) * d.length + 1 : 0, b = Math.min(d.page * d.length, d.total);
+      $('prRange').textContent = `${num(a)} – ${num(b)} sur ${num(d.total)}`;
+      $('prPageInfo').textContent = `${d.page} / ${d.pages}`;
+      $('prPrev').disabled = d.page <= 1; $('prNext').disabled = d.page >= d.pages;
+      $('prStatus').textContent = Math.round(performance.now() - t0) + ' ms';
+    } catch (e) { $('prError').textContent = e.message; $('prError').classList.remove('d-none'); }
+    finally { if (id === st.req) $('prWrap').classList.remove('pr-loading'); }
+  }
+
+  async function openDetail(code) {
+    $('prModalTitle').textContent = code; $('prModalBody').innerHTML = '<div class="text-center py-4"><div class="spinner-border"></div></div>'; $('prModalFooter').innerHTML = '';
+    const modal = bootstrap.Modal.getOrCreateInstance($('prModal')); modal.show();
+    try {
+      const r = await fetch(URL_LIST + encodeURIComponent(code) + '/', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      const d = await r.json(); if (!r.ok || d.error) throw new Error(d.error || 'Erreur');
+      let h = '<dl class="row pr-fields">' + Object.entries(d.fields).filter(([, v]) => v !== null && v !== '').map(([k, v]) =>
+        `<dt class="col-sm-4">${esc(k)}</dt><dd class="col-sm-8">${esc(v)}</dd>`).join('') + '</dl>';
+      (d.sections || []).forEach((s) => {
+        h += `<h6 class="mt-3">${esc(s.title)}</h6><div class="table-responsive"><table class="table table-sm table-striped"><thead><tr>${s.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>`
+          + (s.rows.length ? s.rows.map((r) => '<tr>' + r.map((v) => `<td>${/^\d{4}-\d{2}-\d{2}/.test(v) ? dt(v) : esc(v)}</td>`).join('') + '</tr>').join('') : `<tr><td colspan="${s.cols.length}" class="text-muted">Aucune donnée.</td></tr>`)
+          + '</tbody></table></div>';
+      });
+      $('prModalBody').innerHTML = h;
+      if (d.stats_link) {
+        const l = d.stats_link; const u = new URL(URL_STATS, window.location.origin);
+        u.searchParams.set('tab', l.tab); u.searchParams.set(l.param, l.value);
+        $('prModalFooter').innerHTML = `<a class="btn btn-primary btn-sm" href="${u.pathname + u.search}"><i class="bi bi-bar-chart-line"></i> Voir dans Statistiques &amp; Historiques</a>`;
+      }
+    } catch (e) { $('prModalBody').innerHTML = `<div class="alert alert-danger">${esc(e.message)}</div>`; }
+  }
+
+  $('prSearch').addEventListener('input', () => { clearTimeout(st.timer); st.timer = setTimeout(() => { st.page = 1; load(); }, 350); });
+  $('prLen').addEventListener('change', () => { st.page = 1; load(); });
+  $('prPrev').addEventListener('click', () => { st.page = Math.max(1, st.page - 1); load(); });
+  $('prNext').addEventListener('click', () => { st.page += 1; load(); });
+  load();
+})();
+</script>
+{% endblock %}
