@@ -326,18 +326,14 @@
     </div>
     <div>
         <h4 class="mb-1">
-            {% if LANGUAGE_CODE == 'ar' %}
-                مرحباً، <strong>{{ user.get_full_name|default:user.username }}</strong> 👋
-            {% else %}
+            
                 Bonjour, <strong>{{ user.get_full_name|default:user.username }}</strong> 👋
-            {% endif %}
+            
         </h4>
         <p class="mb-0 opacity-90 small">
-            {% if LANGUAGE_CODE == 'ar' %}
-                استخدم القائمة الجانبية للوصول إلى جميع وظائف نظام إدارة المخزون
-            {% else %}
+            
                 Utilisez le menu latéral pour accéder à toutes les fonctionnalités du système de gestion de stock
-            {% endif %}
+            
         </p>
     </div>
 </div>
@@ -346,7 +342,7 @@
 <div class="p-4 bg-white rounded shadow-sm">
     <h2 class="border-bottom pb-3 mb-4">
         <i class="bi bi-speedometer2 me-2 text-primary"></i>
-        {% if LANGUAGE_CODE == 'ar' %}لوحة التحكم{% else %}Tableau de bord{% endif %}
+        Tableau de bord
     </h2>
     
     <div class="row g-4">
@@ -592,13 +588,11 @@
         <i class="bi bi-info-circle-fill me-3 fs-4"></i>
         <div>
             <strong>
-                {% if LANGUAGE_CODE == 'ar' %}ملاحظة:{% else %}Note:{% endif %}
+                Note:
             </strong>
-            {% if LANGUAGE_CODE == 'ar' %}
-            أنت متصل باسم المستخدم <strong>{{ user.username }}</strong>. لأي استفسار، يرجى التواصل مع مسؤول النظام.
-            {% else %}
+            
             Vous êtes connecté(e) en tant que <strong>{{ user.username }}</strong>. Pour toute question, contactez l'administrateur du système.
-            {% endif %}
+            
         </div>
     </div>
 </div>

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Sessions et connexions - Pétro Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+  .sx-card { border:0; border-radius:14px; box-shadow:0 2px 10px rgba(30,41,59,.08); }
+  .sx-kpi { display:flex; align-items:center; gap:14px; padding:16px 18px; }
+  .sx-kpi .ico { width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
+  .sx-kpi .val { font-size:1.7rem; font-weight:700; line-height:1; }
+  .sx-kpi .lbl { color:#64748b; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
+  .ico-online { background:#dcfce7; color:#16a34a; } .ico-idle { background:#fef3c7; color:#d97706; }
+  .ico-off { background:#e2e8f0; color:#475569; }    .ico-block { background:#fee2e2; color:#dc2626; }
+  .ico-sess { background:#dbeafe; color:#2563eb; }
+  .sx-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .dot-online { background:#22c55e; box-shadow:0 0 0 0 rgba(34,197,94,.6); animation:sxpulse 1.8s infinite; }
+  .dot-idle { background:#f59e0b; } .dot-offline { background:#94a3b8; } .dot-blocked { background:#ef4444; }
+  @keyframes sxpulse { 70% { box-shadow:0 0 0 8px rgba(34,197,94,0);} 100% { box-shadow:0 0 0 0 rgba(34,197,94,0);} }
+  .sx-table th { font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:#64748b; white-space:nowrap; background:#f8fafc; }
+  .sx-table td { vertical-align:middle; font-size:.88rem; }
+  .sx-avatar { width:34px; height:34px; border-radius:50%; background:#1e3a5f; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-weight:600; font-size:.85rem; flex:none; }
+  .sx-mono { font-family:SFMono-Regular,Consolas,monospace; font-size:.8rem; }
+  .sx-key { cursor:pointer; border-bottom:1px dashed #94a3b8; }
+  .sx-path { max-width:230px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-block; vertical-align:bottom; }
+  .sx-row-me { background:#f0f9ff; }
+  .sx-toast { position:fixed; top:80px; right:20px; z-index:2000; min-width:280px; }
+  .nav-tabs .nav-link { color:#475569; } .nav-tabs .nav-link.active { font-weight:600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-3 p-md-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-0"><i class="bi bi-activity text-primary"></i> Sessions et connexions</h2>
+      <div class="text-muted small">Suivi en temps réel des utilisateurs de l'application — mis à jour à <strong id="sxNow">…</strong></div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" id="sxAuto" checked>
+        <label class="form-check-label small" for="sxAuto">Actualisation auto (10 s)</label>
+      </div>
+      <button class="btn btn-outline-primary btn-sm" id="sxRefresh"><i class="bi bi-arrow-clockwise"></i> Actualiser</button>
+      <button class="btn btn-outline-danger btn-sm" id="sxKickOthers"><i class="bi bi-box-arrow-right"></i> Déconnecter tous les autres</button>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3" id="sxKpis">
+    <div class="col-6 col-md"><div class="card sx-card"><div class="sx-kpi"><div class="ico ico-online"><i class="bi bi-person-check"></i></div><div><div class="val" id="kOnline">0</div><div class="lbl">En ligne</div></div></div></div></div>
+    <div class="col-6 col-md"><div class="card sx-card"><div class="sx-kpi"><div class="ico ico-idle"><i class="bi bi-hourglass-split"></i></div><div><div class="val" id="kIdle">0</div><div class="lbl">Inactifs</div></div></div></div></div>
+    <div class="col-6 col-md"><div class="card sx-card"><div class="sx-kpi"><div class="ico ico-off"><i class="bi bi-person-dash"></i></div><div><div class="val" id="kOffline">0</div><div class="lbl">Hors ligne</div></div></div></div></div>
+    <div class="col-6 col-md"><div class="card sx-card"><div class="sx-kpi"><div class="ico ico-block"><i class="bi bi-person-lock"></i></div><div><div class="val" id="kBlocked">0</div><div class="lbl">Bloqués</div></div></div></div></div>
+    <div class="col-12 col-md"><div class="card sx-card"><div class="sx-kpi"><div class="ico ico-sess"><i class="bi bi-hdd-network"></i></div><div><div class="val" id="kSessions">0</div><div class="lbl">Sessions ouvertes</div></div></div></div></div>
+  </div>
+
+  <div class="card sx-card">
+    <div class="card-header bg-white border-0 pt-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <ul class="nav nav-tabs border-0" id="sxTabs">
+          <li class="nav-item"><button class="nav-link active" data-tab="sessions"><i class="bi bi-broadcast"></i> Sessions ouvertes <span class="badge bg-primary ms-1" id="cSessions">0</span></button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="users"><i class="bi bi-people"></i> Tous les utilisateurs <span class="badge bg-secondary ms-1" id="cUsers">0</span></button></li>
+          <li class="nav-item"><button class="nav-link" data-tab="history"><i class="bi bi-clock-history"></i> Historique <span class="badge bg-secondary ms-1" id="cHistory">0</span></button></li>
+        </ul>
+        <div class="input-group input-group-sm" style="max-width:300px;">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="search" class="form-control" id="sxSearch" placeholder="Utilisateur, IP, n° de session…">
+        </div>
+      </div>
+    </div>
+    <div class="card-body pt-2">
+      <div class="small text-muted mb-2" id="sxHint"></div>
+      <div class="table-responsive">
+        <table class="table table-hover sx-table mb-0">
+          <thead id="sxHead"></thead>
+          <tbody id="sxBody"><tr><td class="text-center text-muted py-4">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="sx-toast" id="sxToast"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var URLS = {
+    data: "{% url 'users:api_sessions' %}",
+    kickSession: "{% url 'users:api_kick_session' 0 %}",
+    kickUser: "{% url 'users:api_kick_user' 0 %}",
+    block: "{% url 'users:api_toggle_block' 0 %}",
+    kickOthers: "{% url 'users:api_kick_others' %}"
+  };
+  var CSRF = "{{ csrf_token }}";
+  var ONLINE_MIN = {{ online_minutes }};
+  var state = { tab: 'sessions', data: null, timer: null, loading: false };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function url(tpl, id) { return tpl.replace(/0\/(kick|block)\/$/, id + '/$1/').replace(/\/0\/$/, '/' + id + '/'); }
+  function initials(u) { var n = (u.full_name || u.username || '?').trim().split(/\s+/); return esc(((n[0] || '')[0] || '?') + ((n[1] || '')[0] || '')).toUpperCase(); }
+
+  var LABEL = { online: 'En ligne', idle: 'Inactif', offline: 'Hors ligne', blocked: 'Compte bloqué' };
+  function badge(st) {
+    var cls = { online: 'success', idle: 'warning text-dark', offline: 'secondary', blocked: 'danger' }[st] || 'secondary';
+    return '<span class="badge bg-' + cls + '"><span class="sx-dot dot-' + st + '" style="margin-right:4px;width:8px;height:8px;"></span>' + LABEL[st] + '</span>';
+  }
+  function userCell(u) {
+    return '<div class="d-flex align-items-center gap-2"><span class="sx-avatar">' + initials(u) + '</span><div><div class="fw-semibold">' + esc(u.username) +
+      (u.is_staff ? ' <span class="badge bg-dark" style="font-size:.6rem;">ADMIN</span>' : '') + (u.is_me ? ' <span class="badge bg-info text-dark" style="font-size:.6rem;">VOUS</span>' : '') +
+      '</div><div class="text-muted small">' + esc(u.full_name || '') + '</div></div></div>';
+  }
+  function keyCell(k) { return '<span class="sx-mono sx-key" title="Cliquer pour copier : ' + esc(k) + '" data-copy="' + esc(k) + '">' + esc(k.slice(0, 10)) + '…</span>'; }
+
+  function toast(msg, ok) {
+    var d = document.createElement('div');
+    d.className = 'alert alert-' + (ok ? 'success' : 'danger') + ' shadow-sm py-2';
+    d.textContent = msg; $('sxToast').appendChild(d);
+    setTimeout(function () { d.remove(); }, 4000);
+  }
+
+  function post(u, confirmMsg) {
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
+    fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Erreur serveur (' + r.status + ')' }; }); })
+      .then(function (j) { toast(j.message || (j.ok ? 'OK' : 'Erreur'), !!j.ok); load(); })
+      .catch(function () { toast('Erreur réseau.', false); });
+  }
+
+  var HEADS = {
+    sessions: ['Utilisateur', 'Statut', 'Adresse IP', 'N° de session', 'Navigateur / Système', 'Connecté depuis', 'Dernière activité', 'Dernière page', 'Actions'],
+    users: ['Utilisateur', 'Statut', 'Sessions', 'Dernière activité', 'Dernière IP', 'Dernier navigateur', 'Actions'],
+    history: ['Utilisateur', 'Adresse IP', 'N° de session', 'Navigateur / Système', 'Connexion', 'Fin', 'Durée', 'Motif']
+  };
+
+  function rowSession(s) {
+    return '<tr class="' + (s.is_me ? 'sx-row-me' : '') + '"><td>' + userCell(s) + '</td><td>' + badge(s.status) + '</td>' +
+      '<td class="sx-mono">' + esc(s.ip) + '</td><td>' + keyCell(s.session_key) + '</td>' +
+      '<td>' + esc(s.browser) + '<div class="text-muted small">' + esc(s.os) + ' · ' + esc(s.device) + '</div></td>' +
+      '<td>' + esc(s.login_at) + '<div class="text-muted small">depuis ' + esc(s.duration_text) + '</div></td>' +
+      '<td>' + esc(s.last_activity) + '<div class="text-muted small">il y a ' + esc(s.idle_text) + ' · ' + s.requests + ' req.</div></td>' +
+      '<td><span class="sx-path sx-mono" title="' + esc(s.last_path) + '">' + esc(s.last_path || '—') + '</span></td>' +
+      '<td class="text-nowrap">' + (s.is_me ? '<span class="text-muted small">Votre session</span>' :
+        '<button class="btn btn-sm btn-outline-danger" data-act="kick-session" data-id="' + s.id + '" data-name="' + esc(s.username) + '" title="Fermer cette session"><i class="bi bi-box-arrow-right"></i> Déconnecter</button>') + '</td></tr>';
+  }
+  function rowUser(u) {
+    var seen = u.last_seen ? esc(u.last_seen) + '<div class="text-muted small">il y a ' + esc(u.last_seen_ago) + '</div>' : '<span class="text-muted">Jamais connecté</span>';
+    var actions = '';
+    if (!u.is_me) {
+      if (u.open_sessions > 0) actions += '<button class="btn btn-sm btn-outline-danger me-1" data-act="kick-user" data-id="' + u.id + '" data-name="' + esc(u.username) + '"><i class="bi bi-box-arrow-right"></i> Déconnecter</button>';
+      actions += u.is_active
+        ? '<button class="btn btn-sm btn-outline-dark" data-act="block" data-id="' + u.id + '" data-name="' + esc(u.username) + '" data-active="1"><i class="bi bi-slash-circle"></i> Bloquer</button>'
+        : '<button class="btn btn-sm btn-outline-success" data-act="block" data-id="' + u.id + '" data-name="' + esc(u.username) + '" data-active="0"><i class="bi bi-unlock"></i> Débloquer</button>';
+    } else actions = '<span class="text-muted small">Vous</span>';
+    return '<tr class="' + (u.is_me ? 'sx-row-me' : '') + '"><td>' + userCell(u) + '</td><td>' + badge(u.status) + '</td><td>' + u.open_sessions + '</td><td>' + seen + '</td>' +
+      '<td class="sx-mono">' + esc(u.last_ip || '—') + '</td><td>' + esc(u.last_browser || '—') + '</td><td class="text-nowrap">' + actions + '</td></tr>';
+  }
+  function rowHistory(s) {
+    var by = s.ended_by ? ' <span class="text-muted small">(par ' + esc(s.ended_by) + ')</span>' : '';
+    return '<tr><td>' + userCell(s) + '</td><td class="sx-mono">' + esc(s.ip) + '</td><td>' + keyCell(s.session_key) + '</td>' +
+      '<td>' + esc(s.browser) + '<div class="text-muted small">' + esc(s.os) + '</div></td><td>' + esc(s.login_at) + '</td><td>' + esc(s.ended_at) + '</td>' +
+      '<td>' + esc(s.duration_text) + '</td><td>' + esc(s.end_reason_label || '—') + by + '</td></tr>';
+  }
+
+  function match(o, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    return [o.username, o.full_name, o.ip, o.last_ip, o.session_key, o.browser, o.os, o.email].join(' ').toLowerCase().indexOf(q) !== -1;
+  }
+
+  function render() {
+    var d = state.data; if (!d) return;
+    $('sxNow').textContent = d.now;
+    var k = d.summary;
+    $('kOnline').textContent = k.online; $('kIdle').textContent = k.idle; $('kOffline').textContent = k.offline;
+    $('kBlocked').textContent = k.blocked; $('kSessions').textContent = k.sessions;
+    $('cSessions').textContent = d.sessions.length; $('cUsers').textContent = d.users.length; $('cHistory').textContent = d.history.length;
+    var q = $('sxSearch').value.trim();
+    var rows, fn;
+    if (state.tab === 'sessions') { rows = d.sessions; fn = rowSession; $('sxHint').textContent = 'Un utilisateur est « En ligne » s\'il a été actif durant les ' + ONLINE_MIN + ' dernières minutes, sinon « Inactif » (session ouverte mais sans activité).'; }
+    else if (state.tab === 'users') { rows = d.users; fn = rowUser; $('sxHint').textContent = 'Tous les comptes, avec leur dernier accès connu.'; }
+    else { rows = d.history; fn = rowHistory; $('sxHint').textContent = 'Les ' + d.history.length + ' dernières sessions terminées.'; }
+    rows = rows.filter(function (o) { return match(o, q); });
+    $('sxHead').innerHTML = '<tr>' + HEADS[state.tab].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+    $('sxBody').innerHTML = rows.length ? rows.map(fn).join('') :
+      '<tr><td colspan="' + HEADS[state.tab].length + '" class="text-center text-muted py-4"><i class="bi bi-inbox fs-3 d-block"></i>Aucun résultat</td></tr>';
+  }
+
+  function load() {
+    if (state.loading) return; state.loading = true;
+    fetch(URLS.data, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { if (r.status === 403) throw new Error('Accès refusé'); return r.json(); })
+      .then(function (j) { state.data = j; render(); })
+      .catch(function (e) { toast('Impossible de charger les données : ' + e.message, false); })
+      .then(function () { state.loading = false; });
+  }
+  function schedule() {
+    if (state.timer) clearInterval(state.timer);
+    state.timer = $('sxAuto').checked ? setInterval(function () { if (!document.hidden) load(); }, 10000) : null;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act],[data-copy]'); if (!t) return;
+    if (t.dataset.copy) {
+      if (navigator.clipboard) navigator.clipboard.writeText(t.dataset.copy).then(function () { toast('N° de session copié.', true); });
+      return;
+    }
+    var id = t.dataset.id, name = t.dataset.name;
+    if (t.dataset.act === 'kick-session') post(url(URLS.kickSession, id), 'Fermer cette session de « ' + name + ' » ?\nL\'utilisateur sera déconnecté immédiatement.');
+    if (t.dataset.act === 'kick-user') post(url(URLS.kickUser, id), 'Déconnecter « ' + name + ' » de toutes ses sessions ?');
+    if (t.dataset.act === 'block') post(url(URLS.block, id), t.dataset.active === '1'
+      ? 'Bloquer le compte « ' + name + ' » ?\nSes sessions seront fermées et il ne pourra plus se connecter.' : 'Débloquer le compte « ' + name + ' » ?');
+  });
+  $('sxTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]'); if (!b) return;
+    state.tab = b.dataset.tab;
+    document.querySelectorAll('#sxTabs .nav-link').forEach(function (x) { x.classList.toggle('active', x === b); });
+    render();
+  });
+  $('sxSearch').addEventListener('input', render);
+  $('sxRefresh').addEventListener('click', load);
+  $('sxAuto').addEventListener('change', schedule);
+  $('sxKickOthers').addEventListener('click', function () { post(URLS.kickOthers, 'Déconnecter TOUS les autres utilisateurs ?'); });
+  load(); schedule();
+})();
+</script>
+{% endblock %}

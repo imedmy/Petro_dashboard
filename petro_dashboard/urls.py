@@ -38,6 +38,6 @@ if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # تخصيص لوحة الإدارة
-admin.site.site_header = _("إدارة منصة شركة البترول الوطنية")
-admin.site.site_title = _("منصة البترول")
-admin.site.index_title = _("مرحباً بك في النظام")
+admin.site.site_header = _("Administration de la plateforme Pétro Dashboard - SITEP")
+admin.site.site_title = _("Plateforme Pétro")
+admin.site.index_title = _("Bienvenue dans le système")

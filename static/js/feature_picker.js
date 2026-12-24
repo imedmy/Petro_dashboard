@@ -5,11 +5,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (button && featureList) {
         button.addEventListener('click', function () {
             // يمكنك فتح نافذة منبثقة أو تحويل إلى صفحة أخرى
-            alert("فتح نافذة اختيار الخاصية");
+            alert("Ouverture de la fenêtre de choix de la caractéristique");
             // أو استخدم window.location:
             // window.location.href = "/features/select/";
         });
     } else {
-        console.warn("زر أو قائمة الخواص غير موجودة في الصفحة.");
+        console.warn("Bouton ou liste des caractéristiques introuvable dans la page.");
     }
 }); 

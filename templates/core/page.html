@@ -4,15 +4,15 @@
 {% block content %}
 <div class="bg-white p-5 rounded shadow-sm">
     <h2>{{ page.name_fr }} / {{ page.name_ar }}</h2>
-    <p>هذا هو المحتوى الفعلي للصفحة.</p>
+    <p>Voici le contenu de la page.</p>
 
     <!-- يمكنك لاحقًا تحميل محتوى ديناميكي حسب page.url_name -->
     {% if page.url_name == 'reports' %}
-        <div class="alert alert-info">عرض التقارير هنا...</div>
+        <div class="alert alert-info">Affichage des rapports ici...</div>
     {% elif page.url_name == 'dashboard' %}
-        <div class="alert alert-success">مرحبًا بك في لوحة التحكم</div>
+        <div class="alert alert-success">Bienvenue dans le tableau de bord</div>
     {% else %}
-        <div class="alert alert-light">محتوى الصفحة قيد التطوير</div>
+        <div class="alert alert-light">Contenu de la page en cours de développement</div>
     {% endif %}
 </div>
 {% endblock %}

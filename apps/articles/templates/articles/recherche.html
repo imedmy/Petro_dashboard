@@ -389,4 +389,24 @@ function debounce(func, wait) {
     };
 }
 </script>
+<script>
+/* [UPGRADE-ADMIN] enter-filter : la touche Entrée lance le filtrage (comme le bouton « Filtrer ») */
+(function () {
+  if (window.__petroEnterFilter) return;
+  window.__petroEnterFilter = true;
+  var SKIP_TYPES = ['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'range', 'color'];
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    var t = e.target;
+    if (!t || !t.tagName || !t.closest) return;
+    var tag = t.tagName;
+    if (tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
+    if (tag === 'INPUT' && SKIP_TYPES.indexOf((t.type || '').toLowerCase()) !== -1) return;
+    var btn = null;
+    if (t.closest('#searchForm')) { btn = document.getElementById('searchButton'); }
+    if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+  }, true);
+})();
+</script>
+
 {% endblock %}

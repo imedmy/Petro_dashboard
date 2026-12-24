@@ -9,11 +9,11 @@ from django.utils import timezone
 import uuid
 
 class CompanyInfo(models.Model):
-    name = models.CharField("الاسم", max_length=255)
-    address = models.TextField("العنوان", blank=True, null=True)
-    phone = models.CharField("الهاتف", max_length=50, blank=True, null=True)
-    email = models.EmailField("البريد الإلكتروني", blank=True, null=True)
-    logo = models.ImageField("اللوجو", upload_to='logos/', blank=True, null=True)
+    name = models.CharField("Nom", max_length=255)
+    address = models.TextField("Adresse", blank=True, null=True)
+    phone = models.CharField("Téléphone", max_length=50, blank=True, null=True)
+    email = models.EmailField("E-mail", blank=True, null=True)
+    logo = models.ImageField("Logo", upload_to='logos/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -21,8 +21,8 @@ class CompanyInfo(models.Model):
         return self.name
 
     class Meta:
-        verbose_name = "معلومات الشركة"
-        verbose_name_plural = "معلومات الشركة"
+        verbose_name = "Informations de la société"
+        verbose_name_plural = "Informations de la société"
 
 class Personnel(models.Model):
     matricule = models.CharField("Matricule", max_length=20, unique=True)
@@ -72,39 +72,39 @@ class Tiers(models.Model):
         return f"{self.raison_sociale} ({self.code_tiers})"    
 
 class Page(models.Model):
-    name_fr = models.CharField("الاسم (FR)", max_length=100)
-    name_ar = models.CharField("الاسم (AR)", max_length=100)
-    url_name = models.CharField("اسم الرابط", max_length=50, unique=True)
-    order = models.IntegerField("الترتيب", default=0)
-    is_active = models.BooleanField("مفعّل", default=True)
+    name_fr = models.CharField("Nom (FR)", max_length=100)
+    name_ar = models.CharField("Nom (AR)", max_length=100)
+    url_name = models.CharField("Nom du lien", max_length=50, unique=True)
+    order = models.IntegerField("Ordre", default=0)
+    is_active = models.BooleanField("Actif", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'core_page'
         ordering = ['order']
-        verbose_name = "صفحة"
-        verbose_name_plural = "الصفحات"
+        verbose_name = "Page"
+        verbose_name_plural = "Pages"
 
     def __str__(self):
         return self.name_fr
 
 
 class PermissionMatrix(models.Model):
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, verbose_name="المستخدم")
-    page = models.ForeignKey(Page, on_delete=models.CASCADE, verbose_name="الصفحة")
-    can_consulte = models.BooleanField("العرض", default=False)
-    can_insert = models.BooleanField("الإضافة", default=False)
-    can_update = models.BooleanField("التعديل", default=False)
-    can_delete = models.BooleanField("الحذف", default=False)
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, verbose_name="Utilisateur")
+    page = models.ForeignKey(Page, on_delete=models.CASCADE, verbose_name="Page")
+    can_consulte = models.BooleanField("Consultation", default=False)
+    can_insert = models.BooleanField("Ajout", default=False)
+    can_update = models.BooleanField("Modification", default=False)
+    can_delete = models.BooleanField("Suppression", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'core_permissionmatrix'
         unique_together = ('user', 'page')
-        verbose_name = "مصفوفة الصلاحيات"
-        verbose_name_plural = "مصفوفات الصلاحيات"
+        verbose_name = "Matrice des permissions"
+        verbose_name_plural = "Matrices des permissions"
 
     def __str__(self):
         return f"{self.user.username} - {self.page.name_fr}"
@@ -968,7 +968,7 @@ class Citerne(models.Model):
         "Code Citerne",
         max_length=50,
         unique=True,
-        help_text="مثال: CTN_GAS_01, CTN_DIESEL_02"
+        help_text="Exemple: CTN_GAS_01, CTN_DIESEL_02"
     )
 
     # اسم أو وصف الخزان
@@ -1017,7 +1017,7 @@ class Citerne(models.Model):
         max_length=50,
         blank=True,
         null=True,
-        help_text="كود السائل (مثل: GASOIL, DIESEL) كما هو في قاعدة بيانات SQL Server"
+        help_text="Code du fluide (ex. : GASOIL, DIESEL) tel qu’il figure dans la base SQL Server"
     )
 
     # اسم السائل (للتوضيح فقط، سيتم تحديثه عند حفظ النموذج)
@@ -1074,10 +1074,10 @@ class Citerne(models.Model):
                 if row:
                     return row[0]
                 else:
-                    print(f"❌ لا يوجد سجل للكود {self.cod_art_fluide} في جدول ARTICLE")
+                    print(f"❌ Aucun enregistrement pour le code {self.cod_art_fluide} dans la table ARTICLE")
                     return None
         except Exception as e:
-            print(f"❌ خطأ في الاتصال بقاعدة SQL Server أو استعلام: {e}")
+            print(f"❌ Erreur de connexion à la base SQL Server ou de requête: {e}")
             return None    
 
 class Barremage(models.Model):
@@ -1096,7 +1096,7 @@ class Barremage(models.Model):
         "Hauteur (cm)",
         max_digits=6,
         decimal_places=2,
-        help_text="ارتفاع السائل في الخزان (بالسنتيمتر)"
+        help_text="Hauteur du fluide dans le réservoir (en centimètres)"
     )
 
     # الحجم المقابل باللترات
@@ -1104,7 +1104,7 @@ class Barremage(models.Model):
         "Volume (L)",
         max_digits=12,
         decimal_places=3,
-        help_text="الحجم المقابل للارتفاع (باللترات)"
+        help_text="Volume correspondant à la hauteur (en litres)"
     )
 
     # تاريخ الإدخال (اختياري)
@@ -1224,7 +1224,7 @@ class LecturePompe(models.Model):
                 # أول قراءة: استهلاك = المؤشر الحالي - المؤشر الأولي
                 self.consommation_depuis_derniere = self.index_courant - self.pompe.index_initial
         except Exception as e:
-            print(f"❌ خطأ في حساب الاستهلاك لـ {self.pompe}: {e}")
+            print(f"❌ Erreur de calcul de la consommation pour {self.pompe}: {e}")
             self.consommation_depuis_derniere = None
         super().save(*args, **kwargs)    
 
@@ -1420,59 +1420,59 @@ class ArticleCorrelation(models.Model):
     # ✅ مقاييس القوة الإحصائية
     support_count = models.IntegerField(
         default=0,
-        help_text="عدد المرات التي ظهر فيها المقالان معًا"
+        help_text="Nombre de fois où les deux articles apparaissent ensemble"
     )
     support_percent = models.DecimalField(
         max_digits=5, decimal_places=2,
         default=0.00,
-        help_text="نسبة الدعم (support_count / total_movements_ref * 100)"
+        help_text="Taux de support (support_count / total_movements_ref * 100)"
     )
     confidence_percent = models.DecimalField(
         max_digits=5, decimal_places=2,
         default=0.00,
-        help_text="الثقة (support_count / total_movements_related * 100)"
+        help_text="Confiance (support_count / total_movements_related * 100)"
     )
     lift_ratio = models.DecimalField(
         max_digits=10, decimal_places=4,
         default=1.0000,
-        help_text="نسبة الرفع (>1 = ارتباط إيجابي)"
+        help_text="Lift (>1 = corrélation positive)"
     )
     
     # ✅ معلومات التسلسل الزمني
     avg_time_gap_hours = models.DecimalField(
         max_digits=10, decimal_places=2,
         default=0.00,
-        help_text="متوسط الفاصل الزمني بالساعات بين الحركتين"
+        help_text="Intervalle moyen en heures entre les deux mouvements"
     )
     sequence_order = models.CharField(
         max_length=20,
         choices=[
-            ('before', 'المقال المرتبط قبل المرجعي'),
-            ('after', 'المقال المرتبط بعد المرجعي'),
-            ('simultaneous', 'متزامن (نفس الطلبية)'),
-            ('mixed', 'مختلط')
+            ('before', 'Article lié avant l’article de référence'),
+            ('after', 'Article lié après l’article de référence'),
+            ('simultaneous', 'Simultané (même commande)'),
+            ('mixed', 'Mixte')
         ],
         default='mixed'
     )
     
     # ✅ الفترة الزمنية للتحليل
-    date_min = models.DateField(help_text="تاريخ بداية فترة التحليل")
-    date_max = models.DateField(help_text="تاريخ نهاية فترة التحليل")
+    date_min = models.DateField(help_text="Date de début de la période d’analyse")
+    date_max = models.DateField(help_text="Date de fin de la période d’analyse")
     
     # ✅ آخر تحديث
     last_updated = models.DateTimeField(auto_now=True)
     last_movement_date = models.DateField(
         null=True, blank=True,
-        help_text="آخر تاريخ حركة تم تحليلها"
+        help_text="Date du dernier mouvement analysé"
     )
     
     # ✅ مستوى الثقة
     confidence_level = models.CharField(
         max_length=10,
         choices=[
-            ('high', 'عالية (≥70%)'),
-            ('medium', 'متوسطة (40-70%)'),
-            ('low', 'ضعيفة (<40%)')
+            ('high', 'Élevée (≥70%)'),
+            ('medium', 'Moyenne (40-70%)'),
+            ('low', 'Faible (<40%)')
         ],
         default='low'
     )
@@ -1481,7 +1481,7 @@ class ArticleCorrelation(models.Model):
     is_active = models.BooleanField(default=True)
     is_verified = models.BooleanField(
         default=False,
-        help_text="تم التحقق من الارتباط يدويًا"
+        help_text="Corrélation vérifiée manuellement"
     )
     
     class Meta:
@@ -1526,11 +1526,11 @@ class ArticleCorrelationWorkflow(models.Model):
     تتبع عمليات تحديث الارتباطات لكل جلسة مستخدم
     """
     STATUS_CHOICES = [
-        ('pending', '⏳ في الانتظار'),
-        ('processing', '🔄 قيد المعالجة'),
-        ('completed', '✅ مكتمل'),
-        ('failed', '❌ فشل'),
-        ('partial', '⚠️ جزئي'),
+        ('pending', '⏳ En attente'),
+        ('processing', '🔄 En cours de traitement'),
+        ('completed', '✅ Terminé'),
+        ('failed', '❌ Échec'),
+        ('partial', '⚠️ Partiel'),
     ]
     
     # ✅ معرف فريد
@@ -1547,8 +1547,8 @@ class ArticleCorrelationWorkflow(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     
     # ✅ نطاق التحديث
-    date_from = models.DateField(help_text="من تاريخ")
-    date_to = models.DateField(help_text="إلى تاريخ")
+    date_from = models.DateField(help_text="Date de début")
+    date_to = models.DateField(help_text="Date de fin")
     
     # ✅ تقدم المعالجة
     progress_percent = models.IntegerField(default=0)
@@ -1568,7 +1568,7 @@ class ArticleCorrelationWorkflow(models.Model):
     is_incremental = models.BooleanField(default=False)
     last_movement_date_processed = models.DateField(
         null=True, blank=True,
-        help_text="آخر تاريخ حركة تم معالجته في التحليل السابق"
+        help_text="Date du dernier mouvement traité lors de l’analyse précédente"
     )
     
     class Meta:

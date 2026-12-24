@@ -3,13 +3,13 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">اختيار الصفحة</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                <h5 class="modal-title">Choisir une page</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
             </div>
             <div class="modal-body">
                 <!-- شريط البحث -->
                 <div class="mb-3">
-                    <input type="text" id="lookup-search" class="form-control" placeholder="ابحث عن صفحة (الاسم، الرابط...)" autofocus>
+                    <input type="text" id="lookup-search" class="form-control" placeholder="Rechercher une page (nom, lien…)" autofocus>
                 </div>
 
                 <!-- جدول النتائج -->
@@ -17,10 +17,10 @@
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>الاسم (FR)</th>
-                                <th>الاسم (AR)</th>
-                                <th>اسم الرابط</th>
-                                <th>الإجراءات</th>
+                                <th>Nom (FR)</th>
+                                <th>Nom (AR)</th>
+                                <th>Nom du lien</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody id="lookup-results">
@@ -30,9 +30,9 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">إلغاء</button>
-                <button type="button" class="btn btn-outline-warning" onclick="resetLookup()">إعادة تهيئة</button>
-                <button type="button" class="btn btn-primary" onclick="confirmSelection()">موافق</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-outline-warning" onclick="resetLookup()">Réinitialiser</button>
+                <button type="button" class="btn btn-primary" onclick="confirmSelection()">Valider</button>
             </div>
         </div>
     </div>
@@ -51,7 +51,7 @@ function fetchPages() {
             const tbody = document.getElementById('lookup-results');
             tbody.innerHTML = '';
             if (pages.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">لا توجد نتائج</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Aucun résultat</td></tr>';
                 return;
             }
             pages.forEach(page => {
@@ -62,7 +62,7 @@ function fetchPages() {
                     <td><code>${page.url_name}</code></td>
                     <td>
                         <button class="btn btn-sm btn-outline-primary" onclick="selectPage(${page.id}, '${page.name_fr}')">
-                            اختيار
+                            Choisir
                         </button>
                     </td>
                 `;
@@ -71,7 +71,7 @@ function fetchPages() {
         })
         .catch(err => {
             console.error('Error fetching pages:', err);
-            document.getElementById('lookup-results').innerHTML = '<tr><td colspan="4" class="text-danger">خطأ في جلب البيانات</td></tr>';
+            document.getElementById('lookup-results').innerHTML = '<tr><td colspan="4" class="text-danger">Erreur de chargement des données</td></tr>';
         });
 }
 
@@ -85,13 +85,13 @@ function selectPage(pageId, pageName) {
     event.target.classList.remove('btn-outline-primary');
     event.target.classList.add('btn-primary');
     // يمكنك إظهار اسم الصفحة المختارة
-    console.log('تم اختيار الصفحة:', pageId, pageName);
+    console.log('Page sélectionnée:', pageId, pageName);
 }
 
 // تأكيد الاختيار
 function confirmSelection() {
     if (!selectedPageId) {
-        alert('يرجى اختيار صفحة من القائمة.');
+        alert('Veuillez choisir une page dans la liste.');
         return;
     }
     // أعد القيمة إلى النموذج الرئيسي (سيتم معالجتها هناك)

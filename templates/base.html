@@ -493,6 +493,17 @@
                         <a class="nav-link" href="{% url 'core:permissions' %}"><i class="bi bi-shield-lock"></i> Permissions</a>
                     </nav>
                 </div>
+                {% if request.user.is_staff or request.user.is_superuser %}
+                <!-- Administration [UPGRADE-ADMIN] -->
+                <a class="nav-link dropdown-toggle" data-bs-toggle="collapse" href="#adminSubMenu" role="button" aria-expanded="false">
+                    <i class="bi bi-shield-check"></i> <span>Administration</span>
+                </a>
+                <div class="collapse" id="adminSubMenu">
+                    <nav class="nav flex-column">
+                        <a class="nav-link" href="{% url 'users:sessions' %}"><i class="bi bi-activity"></i> Sessions et connexions</a>
+                    </nav>
+                </div>
+                {% endif %}
             </nav>
         </div>
     </aside>
@@ -639,18 +650,18 @@
         const closeBtn = document.getElementById('closeSidebarRight');
         const overlay = document.getElementById('sidebarOverlay');
         
-        console.log('🔍 العناصر:', { sidebarRight, mainContent, toggleBtn, toggleIcon, closeBtn, overlay });
+        console.log('🔍 Éléments:', { sidebarRight, mainContent, toggleBtn, toggleIcon, closeBtn, overlay });
         
         // ✅ دالة تبديل الشريط الأيمن (إظهار/إخفاء) - كود صريح وبسيط
         function toggleSidebar() {
             if (!sidebarRight || !mainContent) {
-                console.error('❌ عناصر الشريط غير موجودة');
+                console.error('❌ éléments du panneau introuvables');
                 return;
             }
             
             // التحقق من الحالة الحالية
             const isShown = sidebarRight.classList.contains('show');
-            console.log('🔄 تبديل الشريط - الحالة الحالية:', isShown ? 'ظاهر' : 'مخفي');
+            console.log('🔄 Basculement du panneau - état actuel:', isShown ? 'visible' : 'masqué');
             
             // التبديل اليدوي الصريح (بدون toggle() لتجنب التعارض)
             if (isShown) {
@@ -658,13 +669,13 @@
                 mainContent.classList.remove('with-right-sidebar');
                 toggleIcon.classList.remove('bi-x-lg');
                 toggleIcon.classList.add('bi-layout-sidebar-inset');
-                console.log('✅ تم إخفاء الشريط');
+                console.log('✅ Panneau masqué');
             } else {
                 sidebarRight.classList.add('show');
                 mainContent.classList.add('with-right-sidebar');
                 toggleIcon.classList.remove('bi-layout-sidebar-inset');
                 toggleIcon.classList.add('bi-x-lg');
-                console.log('✅ تم إظهار الشريط');
+                console.log('✅ Panneau affiché');
             }
             
             // تحديث طبقة التعتيم للموبايل
@@ -678,7 +689,7 @@
             toggleBtn.addEventListener('click', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                console.log('🔘 تم الضغط على زر التبديل');
+                console.log('🔘 Clic sur le bouton de bascule');
                 toggleSidebar();
             });
         }
@@ -693,7 +704,7 @@
                     toggleIcon.classList.remove('bi-x-lg');
                     toggleIcon.classList.add('bi-layout-sidebar-inset');
                 }
-                console.log('✅ تم إغلاق الشريط عبر زر X');
+                console.log('✅ Panneau fermé via le bouton X');
             });
         }
         

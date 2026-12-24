@@ -16,7 +16,7 @@
             <!-- تبديل اللغة -->
             <div class="dropdown me-2">
                 <button class="btn btn-light btn-sm dropdown-toggle" type="button" id="langDropdown" data-bs-toggle="dropdown">
-                    {% if LANGUAGE_CODE == 'fr' %}🇫🇷 Français{% else %}🇸🇦 العربية{% endif %}
+                    {% if LANGUAGE_CODE == 'fr' %}🇫🇷 Français{% else %}🇸🇦 Arabe{% endif %}
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <li>
@@ -33,7 +33,7 @@
                             {% csrf_token %}
                             <input type="hidden" name="language" value="ar">
                             <button type="submit" class="dropdown-item {% if LANGUAGE_CODE == 'ar' %}active{% endif %}">
-                                🇸🇦 العربية
+                                🇸🇦 Arabe
                             </button>
                         </form>
                     </li>

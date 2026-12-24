@@ -83,6 +83,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'accounts.middleware.UserActivityMiddleware',  # [UPGRADE-ADMIN]
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -383,3 +384,9 @@ CORRELATION_UPDATE_SCHEDULE = {
 # EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 # EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 # DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@sitep.tn')
+
+# =============================================================================
+# [UPGRADE-ADMIN] Suivi des sessions utilisateurs (écran Administration)
+# =============================================================================
+USER_ONLINE_SECONDS = 300            # actif depuis moins de 5 min  => « En ligne »
+USER_TRACKING_TRUST_PROXY = False    # True si le serveur est derrière un proxy (X-Forwarded-For)
