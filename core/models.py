@@ -77,6 +77,15 @@ class Page(models.Model):
     url_name = models.CharField("Nom du lien", max_length=50, unique=True)
     order = models.IntegerField("Ordre", default=0)
     is_active = models.BooleanField("Actif", default=True)
+    # [UPGRADE-V2]  — classement par module + lien de menu + routes couvertes
+    module = models.ForeignKey('core.Module', null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name='pages', verbose_name="Module")
+    icon = models.CharField("Icône", max_length=60, blank=True, default='bi-dot')
+    route_name = models.CharField("Route du menu", max_length=120, blank=True, default='')
+    route_args = models.CharField("Arguments de la route", max_length=120, blank=True, default='')
+    route_patterns = models.TextField("Routes couvertes (motifs)", blank=True, default='')
+    show_in_menu = models.BooleanField("Afficher dans le menu", default=True)
+    aliases = models.CharField("Anciens noms (reprise des droits)", max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1651,11 +1660,15 @@ class StockEvolution(models.Model):
     val_art = models.CharField(max_length=10, default='1')
     nat_stock = models.CharField(max_length=10, default='1')
     date_b = models.DateField(db_index=True)
-    stock_value = models.DecimalField(max_digits=15, decimal_places=2)
+    stock_value = models.DecimalField(max_digits=15, decimal_places=3)
     movement_type = models.CharField(max_length=50, blank=True, null=True)
-    movement_qty = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    movement_qty = models.DecimalField(max_digits=15, decimal_places=3, default=0)
     nature_bon = models.CharField(max_length=50, blank=True, null=True)
     class_cout = models.CharField(max_length=50, blank=True, null=True)
+    # [UPGRADE-V2]  — grand-livre : ordre, solde avant, n° de bon
+    seq = models.PositiveIntegerField(default=0, db_index=True)
+    stock_before = models.DecimalField(max_digits=15, decimal_places=3, null=True, blank=True)
+    num_bon = models.CharField(max_length=40, null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:
@@ -1664,7 +1677,43 @@ class StockEvolution(models.Model):
         indexes = [
             models.Index(fields=['cod_art', 'val_art', 'nat_stock']),
             models.Index(fields=['cod_art', 'date_b']),
+            models.Index(fields=['cod_art', 'seq'], name='stock_evol_art_seq_idx'),
         ]
     
     def __str__(self):
         return f"{self.cod_art} - {self.date_b} - {self.stock_value}"
+
+
+# =============================================================================
+# [UPGRADE-V2]  Modules (classement des interfaces) + état du grand-livre de stock
+# =============================================================================
+class Module(models.Model):
+    code = models.CharField("Code", max_length=40, unique=True)
+    name_fr = models.CharField("Nom (FR)", max_length=100)
+    name_ar = models.CharField("Nom (AR)", max_length=100, blank=True, default='')
+    icon = models.CharField("Icône", max_length=60, blank=True, default='bi-folder')
+    order = models.IntegerField("Ordre", default=0)
+    is_active = models.BooleanField("Actif", default=True)
+    shared_patterns = models.TextField("Routes partagées du module", blank=True, default='')
+
+    class Meta:
+        db_table = 'core_module'
+        ordering = ['order']
+        verbose_name = "Module"
+        verbose_name_plural = "Modules"
+
+    def __str__(self):
+        return self.name_fr
+
+
+class StockEvolutionState(models.Model):
+    """Signature des mouvements/stock d'un article au moment du dernier calcul (mode incrémental)."""
+    cod_art = models.CharField(max_length=50, primary_key=True)
+    signature = models.CharField(max_length=160, blank=True, default='')
+    nb_rows = models.IntegerField(default=0)
+    drift = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    stock_now = models.DecimalField(max_digits=18, decimal_places=3, default=0)
+    computed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'stock_evolution_state'

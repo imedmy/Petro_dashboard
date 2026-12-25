@@ -1,10 +1,12 @@
 from django.urls import path
 from . import views
 from . import views_stats  # [UPGRADE-STATS]
+from . import stats_smart  # [UPGRADE-V2]
 
 app_name = 'articles'
 
 urlpatterns = [
+    path('api/stats-job/<str:job_id>/', stats_smart.stats_job_view, name='stats_job'),  # [UPGRADE-V2]
     # [UPGRADE-STATS] Statistiques & Historiques (vue globale)
     path('statistiques/', views_stats.statistiques_page, name='statistiques'),
     path('api/stats-general/', views_stats.api_stats_general, name='api_stats_general'),
@@ -43,8 +45,8 @@ urlpatterns = [
     path('api/stock-info/', views.get_stock_info_view, name='api_stock_info'),
     
     # APIs الإحصائيات والتحليل
-    path('api/statistiques/', views.statistiques_ajax_view, name='statistiques_ajax_view'),
-    path('api/stats/', views.statistiques_ajax_view, name='api_statistiques'),
+    path('api/statistiques/', stats_smart.statistiques_smart_view, name='statistiques_ajax_view'),
+    path('api/stats/', stats_smart.statistiques_smart_view, name='api_statistiques'),
     path('api/export-excel/', views.export_stats_excel, name='export_stats_excel'),
     path('api/stats/export-excel/', views.export_tab_excel, name='api_export_stats_excel'),
     path('api/article-family-by-code/', views.api_article_family_by_code, name='api_article_family_by_code'),

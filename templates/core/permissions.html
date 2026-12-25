@@ -6,13 +6,20 @@
 {% block extra_css %}
 <style>
   .pm-card { border:0; border-radius:14px; box-shadow:0 2px 10px rgba(30,41,59,.08); }
-  .pm-avatar { width:34px; height:34px; border-radius:50%; background:#1e3a5f; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-weight:600; flex:none; }
+  .pm-avatar { width:34px; height:34px; border-radius:50%; background:#1e3a5f; color:#fff; display:inline-flex; align-items:center; justify-content:center; font-weight:600; }
   .pm-users { max-height:68vh; overflow:auto; }
   .pm-users .list-group-item { border:0; border-radius:10px !important; margin-bottom:2px; }
-  .pm-table th { font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:#64748b; background:#f8fafc; white-space:nowrap; }
-  .pm-table td { vertical-align:middle; }
-  .pm-row-saving { opacity:.55; } .pm-row-saved td:first-child { box-shadow:inset 3px 0 0 #22c55e; }
-  .pm-toast { position:fixed; top:80px; right:20px; z-index:2000; min-width:260px; }
+  .pm-mod { border:0; border-radius:12px; box-shadow:0 1px 6px rgba(30,41,59,.07); margin-bottom:14px; overflow:hidden; }
+  .pm-mod-head { background:#1e3a5f; color:#fff; padding:.6rem 1rem; display:flex; align-items:center; gap:.6rem; cursor:pointer; }
+  .pm-mod-head .badge { background:rgba(255,255,255,.2); }
+  .pm-table th { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:#64748b; background:#f8fafc; white-space:nowrap; text-align:center; }
+  .pm-table th:first-child, .pm-table td:first-child { text-align:left; }
+  .pm-table td { vertical-align:middle; text-align:center; }
+  .pm-table tr.pm-all td { background:#eef3f9; font-weight:600; }
+  .pm-table input[type=checkbox] { width:1.15rem; height:1.15rem; cursor:pointer; }
+  .pm-table input[disabled] { cursor:not-allowed; opacity:.35; }
+  .pm-dirty { box-shadow:inset 3px 0 0 #f59e0b; }
+  .pm-bar { position:sticky; top:62px; z-index:50; }
 </style>
 {% endblock %}
 
@@ -21,7 +28,8 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
       <h2 class="mb-0"><i class="bi bi-shield-lock text-primary"></i> Gestion des permissions</h2>
-      <div class="text-muted small">Choisissez un utilisateur puis cochez les droits par écran. Les modifications sont enregistrées automatiquement.</div>
+      <div class="text-muted small">Les droits sont organisés par <strong>module</strong> puis par <strong>interface</strong> :
+        Consultation · Ajout · Modification · Suppression. Les administrateurs ont automatiquement tous les droits.</div>
     </div>
     <a href="{% url 'core:user_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Retour aux utilisateurs</a>
   </div>
@@ -39,161 +47,182 @@
           </form>
           <div class="list-group pm-users">
             {% for u in users %}
-            <a href="?user_id={{ u.id }}{% if query %}&q={{ query|urlencode }}{% endif %}"
+            <a href="?user_id={{ u.id }}{% if query %}&q={{ query }}{% endif %}"
                class="list-group-item list-group-item-action d-flex align-items-center gap-2 {% if selected_user and selected_user.id == u.id %}active{% endif %}">
               <span class="pm-avatar">{{ u.username|slice:":1"|upper }}</span>
-              <span class="text-truncate">
-                <span class="fw-semibold">{{ u.username }}</span><br>
-                <small class="{% if selected_user and selected_user.id == u.id %}text-white-50{% else %}text-muted{% endif %}">{{ u.get_full_name|default:"—" }}</small>
+              <span class="flex-grow-1">
+                <span class="d-block">{{ u.username }}</span>
+                <small class="{% if selected_user and selected_user.id == u.id %}text-white-50{% else %}text-muted{% endif %}">{{ u.get_full_name }}</small>
               </span>
-              {% if not u.is_active %}<span class="badge bg-secondary ms-auto">Désactivé</span>{% endif %}
+              {% if u.is_superuser or u.is_staff %}<span class="badge bg-warning text-dark">admin</span>{% endif %}
             </a>
-            {% empty %}
-            <div class="text-muted small p-2">Aucun utilisateur trouvé.</div>
-            {% endfor %}
+            {% empty %}<div class="text-muted small p-2">Aucun utilisateur.</div>{% endfor %}
           </div>
         </div>
       </div>
     </div>
 
     <div class="col-lg-8 col-xl-9">
-      {% if selected_user %}
-      <div class="card pm-card">
-        <div class="card-header bg-white border-0 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div class="d-flex align-items-center gap-2">
-            <span class="pm-avatar">{{ selected_user.username|slice:":1"|upper }}</span>
-            <div>
-              <div class="fw-bold">Permissions de {{ selected_user.username }}</div>
-              <div class="small text-muted">{{ selected_user.get_full_name|default:"—" }}</div>
+      {% if not selected_user %}
+        <div class="card pm-card"><div class="card-body text-center text-muted py-5">
+          <i class="bi bi-person-check fs-1"></i><p class="mt-2 mb-0">Sélectionnez un utilisateur pour gérer ses droits.</p></div></div>
+      {% else %}
+        <input type="hidden" id="pmUserId" value="{{ selected_user.id }}">
+        {% csrf_token %}
+        <div class="card pm-card pm-bar mb-3">
+          <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+            <strong class="me-2"><i class="bi bi-person-circle"></i> {{ selected_user.username }}</strong>
+            {% if selected_is_admin %}
+              <span class="badge bg-warning text-dark">Administrateur : tous les droits sur toutes les pages</span>
+            {% else %}
+              <button class="btn btn-success btn-sm" id="pmSave" disabled><i class="bi bi-save"></i> Enregistrer <span id="pmDirty" class="badge bg-light text-dark ms-1">0</span></button>
+              <button class="btn btn-outline-primary btn-sm" id="pmAll"><i class="bi bi-check2-all"></i> Tout cocher</button>
+              <button class="btn btn-outline-secondary btn-sm" id="pmNone"><i class="bi bi-x-circle"></i> Tout décocher</button>
+              <button class="btn btn-outline-secondary btn-sm" id="pmRead"><i class="bi bi-eye"></i> Lecture seule</button>
+              <div class="ms-auto d-flex gap-1">
+                <select id="pmCopyFrom" class="form-select form-select-sm" style="width:auto">
+                  <option value="">Copier les droits de…</option>
+                  {% for u in users %}{% if u.id != selected_user.id %}<option value="{{ u.id }}">{{ u.username }}</option>{% endif %}{% endfor %}
+                </select>
+                <button class="btn btn-outline-dark btn-sm" id="pmCopy">Copier</button>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% for m in modules %}
+        <div class="pm-mod" data-module="{{ m.module.code }}">
+          <div class="pm-mod-head" data-bs-toggle="collapse" data-bs-target="#pmmod-{{ m.module.code }}">
+            <i class="bi {{ m.module.icon }}"></i>
+            <strong>{{ m.module.name_fr }}</strong>
+            <span class="text-white-50 small">{{ m.module.name_ar }}</span>
+            <span class="badge ms-auto"><span class="pm-count">{{ m.granted }}</span> / {{ m.total }} pages</span>
+            <i class="bi bi-chevron-down"></i>
+          </div>
+          <div class="collapse show" id="pmmod-{{ m.module.code }}">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover mb-0 pm-table">
+                <thead><tr><th>Interface</th><th>Consultation</th><th>Ajout</th><th>Modification</th><th>Suppression</th></tr></thead>
+                <tbody>
+                  <tr class="pm-all"><td><i class="bi bi-collection"></i> Tout le module</td>
+                    {% for k in "ciud" %}<td><input type="checkbox" class="pm-mall" data-k="{{ k }}" {% if selected_is_admin %}checked disabled{% endif %}></td>{% endfor %}
+                  </tr>
+                  {% for r in m.rows %}
+                  <tr data-page="{{ r.page.id }}">
+                    <td><i class="bi {{ r.page.icon }} text-muted"></i> {{ r.page.name_fr }}<div class="small text-muted">{{ r.page.name_ar }}</div></td>
+                    <td><input type="checkbox" data-k="c" {% if r.c or selected_is_admin %}checked{% endif %} {% if selected_is_admin or not r.editable %}disabled{% endif %}></td>
+                    <td><input type="checkbox" data-k="i" {% if r.i or selected_is_admin %}checked{% endif %} {% if selected_is_admin or not r.max_i %}disabled{% endif %}></td>
+                    <td><input type="checkbox" data-k="u" {% if r.u or selected_is_admin %}checked{% endif %} {% if selected_is_admin or not r.max_u %}disabled{% endif %}></td>
+                    <td><input type="checkbox" data-k="d" {% if r.d or selected_is_admin %}checked{% endif %} {% if selected_is_admin or not r.max_d %}disabled{% endif %}></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
           </div>
-          <div class="d-flex flex-wrap gap-2">
-            <input type="search" id="pmFilter" class="form-control form-control-sm" style="width:200px" placeholder="Filtrer les écrans…">
-            <button class="btn btn-sm btn-outline-success" id="pmAll"><i class="bi bi-check2-all"></i> Tout accorder</button>
-            <button class="btn btn-sm btn-outline-danger" id="pmNone"><i class="bi bi-x-circle"></i> Tout retirer</button>
-          </div>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover pm-table mb-0">
-              <thead>
-                <tr>
-                  <th>Écran</th>
-                  <th>Identifiant</th>
-                  <th class="text-center">Consulter</th>
-                  <th class="text-center">Ajouter</th>
-                  <th class="text-center">Modifier</th>
-                  <th class="text-center">Supprimer</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="pmBody"><tr><td colspan="7" class="text-center text-muted py-4">Chargement…</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      {% else %}
-      <div class="card pm-card"><div class="card-body text-center text-muted py-5">
-        <i class="bi bi-person-gear display-4 d-block mb-2"></i>
-        <h5>Sélectionnez un utilisateur dans la liste pour consulter et modifier ses permissions.</h5>
-      </div></div>
+        {% endfor %}
+        {% if not modules %}<div class="alert alert-warning">Aucune page n'est définie. Exécutez <code>python manage.py sync_pages</code>.</div>{% endif %}
       {% endif %}
     </div>
   </div>
 </div>
-<div class="pm-toast" id="pmToast"></div>
+<div id="pmToast" class="position-fixed top-0 end-0 p-3" style="z-index:2000;margin-top:70px"></div>
 {% endblock %}
 
 {% block extra_js %}
-{% if selected_user %}
 <script>
 (function () {
-  var USER_ID = {{ selected_user.id }};
-  var CSRF = "{{ csrf_token }}";
-  var URL_PAGES = "{% url 'core:api_pages' %}";
-  var URL_SAVE = "{% url 'core:api_save_permission' %}";
-  var URL_DEL = "{% url 'core:api_delete_permission' perm_id=0 %}";
-  var EXISTING = {};
-  {% for p in permissions %}EXISTING[{{ p.page_id }}] = {id: {{ p.id }}, c: {{ p.can_consulte|yesno:"true,false" }}, i: {{ p.can_insert|yesno:"true,false" }}, u: {{ p.can_update|yesno:"true,false" }}, d: {{ p.can_delete|yesno:"true,false" }}};
-  {% endfor %}
-  var PAGES = [];
-  function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  var save = document.getElementById('pmSave');
+  if (!document.getElementById('pmUserId')) return;
+  var uid = document.getElementById('pmUserId').value;
+  var csrf = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+  var dirty = {};
+
   function toast(msg, ok) {
-    var d = document.createElement('div'); d.className = 'alert alert-' + (ok ? 'success' : 'danger') + ' shadow-sm py-2'; d.textContent = msg;
-    $('pmToast').appendChild(d); setTimeout(function () { d.remove(); }, 2500);
+    var d = document.createElement('div');
+    d.className = 'alert alert-' + (ok ? 'success' : 'danger') + ' shadow-sm py-2 mb-2';
+    d.textContent = msg; document.getElementById('pmToast').appendChild(d);
+    setTimeout(function () { d.remove(); }, 3500);
   }
-  function cb(pid, k, checked) {
-    return '<td class="text-center"><div class="form-check form-switch d-inline-block m-0"><input class="form-check-input pm-cb" type="checkbox" role="switch" data-page="' + pid + '" data-k="' + k + '"' + (checked ? ' checked' : '') + '></div></td>';
+  function rowBox(tr, k) { return tr.querySelector('input[data-k="' + k + '"]'); }
+  function mark(tr) {
+    dirty[tr.dataset.page] = tr; tr.classList.add('pm-dirty');
+    var n = Object.keys(dirty).length;
+    document.getElementById('pmDirty').textContent = n; save.disabled = n === 0;
   }
-  function render() {
-    var q = ($('pmFilter').value || '').toLowerCase();
-    var rows = PAGES.filter(function (p) { return !q || (p.name_fr + ' ' + p.url_name).toLowerCase().indexOf(q) !== -1; });
-    $('pmBody').innerHTML = rows.length ? rows.map(function (p) {
-      var e = EXISTING[p.id] || {c: false, i: false, u: false, d: false};
-      return '<tr data-page="' + p.id + '"><td class="fw-semibold">' + esc(p.name_fr) + '</td><td><code>' + esc(p.url_name) + '</code></td>' +
-        cb(p.id, 'c', e.c) + cb(p.id, 'i', e.i) + cb(p.id, 'u', e.u) + cb(p.id, 'd', e.d) +
-        '<td class="text-end">' + (EXISTING[p.id] ? '<button class="btn btn-sm btn-outline-danger pm-del" data-page="' + p.id + '" title="Retirer toutes les permissions de cet écran"><i class="bi bi-trash"></i></button>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="7" class="text-center text-muted py-4">Aucun écran.</td></tr>';
+  function refreshModule(modEl) {
+    var rows = modEl.querySelectorAll('tbody tr[data-page]'), n = 0;
+    rows.forEach(function (tr) { if (rowBox(tr, 'c').checked) n++; });
+    modEl.querySelector('.pm-count').textContent = n;
+    ['c', 'i', 'u', 'd'].forEach(function (k) {
+      var all = true; rows.forEach(function (tr) { var b = rowBox(tr, k); if (!b.disabled && !b.checked) all = false; });
+      var m = modEl.querySelector('.pm-mall[data-k="' + k + '"]'); if (m) m.checked = all && rows.length > 0;
+    });
   }
-  function rowValues(pid) {
-    var r = {};
-    document.querySelectorAll('#pmBody input[data-page="' + pid + '"]').forEach(function (i) { r[i.dataset.k] = i.checked; });
-    return r;
+  function setBox(tr, k, v) {
+    var b = rowBox(tr, k); if (!b || b.disabled || b.checked === v) return;
+    b.checked = v;
   }
-  function save(pid, values) {
-    var fd = new FormData();
-    fd.append('user_id', USER_ID); fd.append('page_id', pid);
-    if (values.c) fd.append('can_consulte', 'on'); if (values.i) fd.append('can_insert', 'on');
-    if (values.u) fd.append('can_update', 'on'); if (values.d) fd.append('can_delete', 'on');
-    return fetch(URL_SAVE, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF } })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (!j.success) throw new Error('Échec');
-        EXISTING[pid] = { id: j.id, c: j.can_consulte, i: j.can_insert, u: j.can_update, d: j.can_delete };
-        return j;
+  function onRowChange(tr, k) {
+    var c = rowBox(tr, 'c');
+    if (k !== 'c' && rowBox(tr, k).checked) setBox(tr, 'c', true);
+    if (k === 'c' && !c.checked) { ['i', 'u', 'd'].forEach(function (x) { setBox(tr, x, false); }); }
+    mark(tr);
+  }
+  document.querySelectorAll('.pm-mod').forEach(function (modEl) {
+    refreshModule(modEl);
+    modEl.querySelectorAll('tbody tr[data-page] input').forEach(function (b) {
+      b.addEventListener('change', function () { onRowChange(b.closest('tr'), b.dataset.k); refreshModule(modEl); });
+    });
+    modEl.querySelectorAll('.pm-mall').forEach(function (mb) {
+      mb.addEventListener('change', function (e) {
+        e.stopPropagation();
+        modEl.querySelectorAll('tbody tr[data-page]').forEach(function (tr) {
+          setBox(tr, mb.dataset.k, mb.checked);
+          if (mb.dataset.k === 'c' && !mb.checked) ['i', 'u', 'd'].forEach(function (x) { setBox(tr, x, false); });
+          if (mb.dataset.k !== 'c' && mb.checked) setBox(tr, 'c', true);
+          mark(tr);
+        });
+        refreshModule(modEl);
       });
-  }
-  function saveRow(pid) {
-    var tr = document.querySelector('#pmBody tr[data-page="' + pid + '"]'); if (tr) tr.classList.add('pm-row-saving');
-    return save(pid, rowValues(pid)).then(function () {
-      if (tr) { tr.classList.remove('pm-row-saving'); tr.classList.add('pm-row-saved');
-        if (!tr.querySelector('.pm-del')) tr.lastElementChild.innerHTML = '<button class="btn btn-sm btn-outline-danger pm-del" data-page="' + pid + '" title="Retirer toutes les permissions de cet écran"><i class="bi bi-trash"></i></button>'; }
-    }).catch(function () { if (tr) tr.classList.remove('pm-row-saving'); toast('Erreur lors de l\'enregistrement.', false); });
-  }
-  document.addEventListener('change', function (e) {
-    var t = e.target; if (!t.classList || !t.classList.contains('pm-cb')) return;
-    var pid = t.dataset.page, r = rowValues(pid);
-    if (t.dataset.k !== 'c' && t.checked && !r.c) { document.querySelector('#pmBody input[data-page="' + pid + '"][data-k="c"]').checked = true; }
-    if (t.dataset.k === 'c' && !t.checked) { document.querySelectorAll('#pmBody input[data-page="' + pid + '"]').forEach(function (i) { i.checked = false; }); }
-    saveRow(pid).then(function () { toast('Permission enregistrée.', true); });
+    });
   });
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('.pm-del'); if (!b) return;
-    var pid = b.dataset.page; if (!EXISTING[pid]) return;
-    if (!window.confirm('Retirer toutes les permissions de cet écran pour cet utilisateur ?')) return;
-    fetch(URL_DEL.replace(/0\/?$/, EXISTING[pid].id + '/'), { method: 'DELETE', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF } })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.success) { delete EXISTING[pid]; render(); toast('Permissions retirées.', true); } else throw new Error(); })
-      .catch(function () { toast('Erreur lors de la suppression.', false); });
-  });
-  function bulk(val) {
-    if (!window.confirm(val ? 'Accorder tous les droits sur tous les écrans affichés ?' : 'Retirer tous les droits sur tous les écrans affichés ?')) return;
-    var q = ($('pmFilter').value || '').toLowerCase();
-    var targets = PAGES.filter(function (p) { return !q || (p.name_fr + ' ' + p.url_name).toLowerCase().indexOf(q) !== -1; });
-    Promise.all(targets.map(function (p) {
-      if (!val && !EXISTING[p.id]) return Promise.resolve();
-      return save(p.id, { c: val, i: val, u: val, d: val });
-    })).then(function () { render(); toast('Permissions mises à jour.', true); })
-      .catch(function () { toast('Erreur lors de la mise à jour.', false); });
+  function bulk(fn) {
+    document.querySelectorAll('.pm-mod tbody tr[data-page]').forEach(function (tr) { fn(tr); mark(tr); });
+    document.querySelectorAll('.pm-mod').forEach(refreshModule);
   }
-  $('pmAll').addEventListener('click', function () { bulk(true); });
-  $('pmNone').addEventListener('click', function () { bulk(false); });
-  $('pmFilter').addEventListener('input', render);
-  fetch(URL_PAGES, { credentials: 'same-origin' }).then(function (r) { return r.json(); })
-    .then(function (d) { PAGES = d; render(); })
-    .catch(function () { $('pmBody').innerHTML = '<tr><td colspan="7" class="text-center text-danger py-4">Erreur de chargement des écrans.</td></tr>'; });
+  if (save) {
+    document.getElementById('pmAll').onclick = function () { bulk(function (tr) { ['c', 'i', 'u', 'd'].forEach(function (k) { setBox(tr, k, true); }); }); };
+    document.getElementById('pmNone').onclick = function () { bulk(function (tr) { ['c', 'i', 'u', 'd'].forEach(function (k) { setBox(tr, k, false); }); }); };
+    document.getElementById('pmRead').onclick = function () { bulk(function (tr) { setBox(tr, 'c', true); ['i', 'u', 'd'].forEach(function (k) { setBox(tr, k, false); }); }); };
+    save.onclick = function () {
+      var items = Object.keys(dirty).map(function (pid) {
+        var tr = dirty[pid];
+        return { page_id: pid, c: rowBox(tr, 'c').checked, i: rowBox(tr, 'i').checked, u: rowBox(tr, 'u').checked, d: rowBox(tr, 'd').checked };
+      });
+      save.disabled = true;
+      fetch("{% url 'core:api_save_permissions_bulk' %}", {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ user_id: uid, items: items })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.success) throw new Error(d.error || 'Erreur');
+        Object.keys(dirty).forEach(function (k) { dirty[k].classList.remove('pm-dirty'); }); dirty = {};
+        document.getElementById('pmDirty').textContent = 0; toast('Droits enregistrés (' + d.saved + ' pages)', true);
+      }).catch(function (e) { save.disabled = false; toast(e.message, false); });
+    };
+    document.getElementById('pmCopy').onclick = function () {
+      var from = document.getElementById('pmCopyFrom').value;
+      if (!from || !confirm('Remplacer les droits de cet utilisateur par ceux de l\'utilisateur choisi ?')) return;
+      fetch("{% url 'core:api_copy_permissions' %}", {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ from_user: from, to_user: uid })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d.success) throw new Error(d.error || 'Erreur'); location.reload();
+      }).catch(function (e) { toast(e.message, false); });
+    };
+    window.addEventListener('beforeunload', function (e) { if (Object.keys(dirty).length) { e.preventDefault(); e.returnValue = ''; } });
+  }
 })();
 </script>
-{% endif %}
 {% endblock %}

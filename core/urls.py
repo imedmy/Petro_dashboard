@@ -2,6 +2,7 @@
 from django.contrib import admin
 from django.urls import path, include
 from . import views
+from . import permissions_views  # [UPGRADE-V2]
 from . import bc_analytics  # BC-UPGRADE
 
 app_name = 'core'
@@ -20,7 +21,9 @@ urlpatterns = [
     path('users/create/', views.user_create_view, name='user_create'),
     path('users/edit/<int:user_id>/', views.user_edit_view, name='user_edit'),
     path('users/delete/<int:user_id>/', views.user_delete_view, name='user_delete'),
-    path('permissions/', views.permission_management_view, name='permissions'),
+    path('permissions/', permissions_views.permissions_matrix_view, name='permissions'),
+    path('api/save-permissions/', permissions_views.api_save_permissions_bulk, name='api_save_permissions_bulk'),  # [UPGRADE-V2]
+    path('api/copy-permissions/', permissions_views.api_copy_permissions, name='api_copy_permissions'),  # [UPGRADE-V2]
     path('api/pages/', views.api_pages, name='api_pages'),
     path('api/save-permission/', views.api_save_permission, name='api_save_permission'),
     path('api/delete-permission/<int:perm_id>/', views.api_delete_permission, name='api_delete_permission'),

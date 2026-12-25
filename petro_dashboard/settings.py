@@ -84,6 +84,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'accounts.middleware.UserActivityMiddleware',  # [UPGRADE-ADMIN]
+    'core.permissions.PermissionMiddleware',  # [UPGRADE-V2]
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -390,3 +391,27 @@ CORRELATION_UPDATE_SCHEDULE = {
 # =============================================================================
 USER_ONLINE_SECONDS = 300            # actif depuis moins de 5 min  => « En ligne »
 USER_TRACKING_TRUST_PROXY = False    # True si le serveur est derrière un proxy (X-Forwarded-For)
+
+
+# =============================================================================
+# [UPGRADE-V2]  Statistiques rapides + grand-livre de stock + permissions par module
+# =============================================================================
+if not globals().get('CACHES'):
+    CACHES = {     # cache PARTAGÉ entre processus/threads (résultats des statistiques, 3 min)
+        'default': {
+            'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+            'LOCATION': str(BASE_DIR / '_cache'),
+            'TIMEOUT': 3600,
+            'OPTIONS': {'MAX_ENTRIES': 2000},
+        }
+    }
+PETRO_STATS_TTL = 180            # s : résultat « frais » servi sans recalcul
+PETRO_STATS_STALE = 900          # s : résultat « périmé » servi tout de suite + rafraîchi en arrière-plan
+PETRO_STATS_SOFT_WAIT = 4.0      # s : au-delà, réponse 202 « pending » + sondage côté navigateur
+PETRO_STATS_WORKERS = 3          # requêtes SQL lourdes simultanées au maximum
+PETRO_STATS_SQL_TIMEOUT = 90     # s : timeout d'une requête SQL Server (0 = illimité)
+PETRO_STATS_SLOW_LOG = 2.0       # s : seuil d'écriture dans logs/slow_sql.log
+PETRO_STOCK_INV_MODE = 'absolute'     # 'absolute' : qté INV = quantité comptée ; 'delta' : qté INV = écart
+PETRO_STOCK_INV_SAME_DAY = 'last'     # inventaire placé en fin de journée ('first' = début)
+PETRO_PERMISSIONS_ENFORCE = True      # False = désactive temporairement le contrôle des droits
+PETRO_PERMISSIONS_UNMAPPED = 'deny'   # route sans page : 'deny' (défaut) ou 'allow'

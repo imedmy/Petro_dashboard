@@ -1,0 +1,171 @@
+<script>
+/* [UPGRADE-STOCK] Onglet Statistiques : chargement intelligent (annulation, cache, sondage, pré-chauffage) */
+(function () {
+  'use strict';
+  var JOB_URL_TPL = "{% url 'articles:stats_job' 'JOBID' %}";
+  var CLIENT_TTL = 120000;                 // cache navigateur : 2 minutes
+  var cache = {};                          // clé -> {t, data}
+  var seq = 0, ctrl = null, timer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function apiUrl() { return (window.articlesUrls && window.articlesUrls.apiStatistiques) || '/articles/api/statistiques/'; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var ALIASES = { conso: 'consommation', ach: 'achat', ent: 'entrees', sor: 'sorties', ret: 'retours', pres: 'prestations', mouv: 'mouvements' };
+
+  function buildQS(codArt, tabType, extra) {
+    var tab = ALIASES[tabType] || tabType;
+    var p = new URLSearchParams({
+      tab: tab,
+      cod_art: codArt,
+      nat_stock: ($('statsNatStock') || {}).value || '',
+      val_art: ($('statsValArt') || {}).value || '',
+      date_min: ($('statsDateMin') || {}).value || '',
+      date_max: ($('statsDateMax') || {}).value || '',
+      draw: 1, start: 0, length: 50
+    });
+    if (extra) { Object.keys(extra).forEach(function (k) { p.set(k, extra[k]); }); }
+    return p.toString();
+  }
+
+  /* ---- barre d'état (texte + chronomètre) ------------------------------- */
+  function statusEl() {
+    var el = $('statsSmartStatus');
+    if (!el) {
+      var host = $('statsContent');
+      if (!host) return null;
+      el = document.createElement('div');
+      el.id = 'statsSmartStatus';
+      el.className = 'small text-muted mb-2';
+      el.style.minHeight = '20px';
+      host.insertBefore(el, host.firstChild);
+    }
+    return el;
+  }
+  function setStatus(html) { var el = statusEl(); if (el) el.innerHTML = html; }
+  function startTimer(t0, label) {
+    stopTimer();
+    timer = setInterval(function () {
+      var s = ((Date.now() - t0) / 1000);
+      var msg = '<span class="spinner-border spinner-border-sm me-1"></span> ' + label + ' ' + s.toFixed(0) + ' s';
+      if (s > 6) msg += ' — <span class="text-warning">requête SQL longue : le serveur continue le calcul, la page reste utilisable</span>';
+      if (s > 40) msg += ' (vous pouvez changer d\'article : les calculs en double sont fusionnés)';
+      setStatus(msg);
+      var lp = document.querySelector('#statsLoading p');
+      if (lp && $('statsLoading').classList.contains('show')) lp.textContent = 'Chargement des statistiques... ' + s.toFixed(0) + ' s';
+    }, 500);
+  }
+  function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+  /* ---- requête (gère le mode 202 « pending » avec sondage) --------------- */
+  async function request(qs, signal) {
+    var r = await fetch(apiUrl() + '?' + qs, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal });
+    var guard = 0;
+    while (r.status === 202 && guard++ < 400) {
+      var j = await r.json();
+      await sleep(1500);
+      if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      r = await fetch(JOB_URL_TPL.replace('JOBID', encodeURIComponent(j.job)) + '?draw=1', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal });
+    }
+    if (r.status === 404) {                      // job perdu (redémarrage) : on relance une fois
+      r = await fetch(apiUrl() + '?' + qs + '&nocache=0', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal });
+    }
+    if (!r.ok) {
+      var txt = ''; try { txt = (await r.json()).error || ''; } catch (e) { /* ignore */ }
+      throw new Error('HTTP ' + r.status + (txt ? ': ' + txt : ''));
+    }
+    var data = await r.json();
+    if (data.error) throw new Error(data.error);
+    return data;
+  }
+
+  function decorateChart() {
+    try {
+      var canvas = $('statsChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      var ch = Chart.getChart(canvas);
+      if (!ch) return;
+      ch.data.datasets.forEach(function (ds) {
+        if (ds.label && ds.label.indexOf('Stock') !== -1) { ds.label = '📦 Stock reconstitué (solde fin de mois — stock_evolution)'; ds.stepped = 'before'; ds.tension = 0; }
+      });
+      ch.update('none');
+    } catch (e) { /* cosmétique */ }
+  }
+
+  function render(data, tabType) {
+    if (typeof renderStatsTable === 'function') renderStatsTable(data, tabType);
+    if (typeof renderStatsChart === 'function') renderStatsChart(tabType, data);
+    decorateChart();
+    var loading = $('statsLoading'), content = $('statsContent'), err = $('statsError');
+    if (loading) loading.classList.remove('show');
+    if (err) err.style.display = 'none';
+    if (content) content.style.display = 'block';
+  }
+
+  function summary(data, t0, fromClient) {
+    var sm = data._smart || {};
+    var parts = [];
+    var sec = ((Date.now() - t0) / 1000).toFixed(1);
+    parts.push('<i class="bi bi-lightning-charge-fill text-success"></i> ' + sec + ' s' +
+      (fromClient ? ' (cache navigateur)' : (sm.cached ? ' (cache serveur' + (sm.stale ? ', rafraîchi en arrière-plan' : '') + ')' : '')));
+    var m = data.stock_meta;
+    if (m && m.rows) {
+      parts.push('Stock reconstitué : grand-livre <code>stock_evolution</code>, ' + m.rows + ' lignes' +
+        (m.computed_at ? ', calculé le ' + String(m.computed_at).replace('T', ' ').substr(0, 16) : '') +
+        (m.drift && Math.abs(m.drift) > 0.0005 ? ' — <span class="text-warning">écart résiduel vs STOCK : ' + m.drift.toFixed(3) + '</span>' : ''));
+    } else if (m) {
+      parts.push('<span class="text-warning">Aucune ligne dans stock_evolution pour cet article (lancez fill_stock_evolution.py).</span>');
+    }
+    if (data.warning) parts.push('<span class="text-danger">' + data.warning + '</span>');
+    setStatus(parts.join(' &nbsp;·&nbsp; '));
+  }
+
+  /* ---- remplace la fonction de la page ----------------------------------- */
+  window.fetchStatsData = async function (codArt, tabType) {
+    if (!codArt) return;
+    var my = ++seq;
+    if (ctrl) { try { ctrl.abort(); } catch (e) { /* ignore */ } }
+    ctrl = new AbortController();
+    var qs = buildQS(codArt, tabType);
+    var ck = qs, hit = cache[ck], t0 = Date.now();
+    if (hit && Date.now() - hit.t < CLIENT_TTL) {
+      render(hit.data, tabType); summary(hit.data, t0, true); return;
+    }
+    var content = $('statsContent');
+    if (content && content.style.display !== 'none') { content.style.opacity = '.55'; }
+    startTimer(t0, 'Calcul en cours');
+    try {
+      var data = await request(qs, ctrl.signal);
+      if (my !== seq) return;                    // une requête plus récente est partie
+      if (!data.warning) cache[ck] = { t: Date.now(), data: data };
+      stopTimer(); if (content) content.style.opacity = '';
+      render(data, tabType); summary(data, t0, false);
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      if (my !== seq) return;
+      stopTimer(); if (content) content.style.opacity = '';
+      console.error('Erreur chargement stats:', err);
+      var loading = $('statsLoading'), e = $('statsError');
+      if (loading) loading.classList.remove('show');
+      if (e) { e.style.display = 'block'; var m = $('statsErrorMessage'); if (m) m.textContent = 'Erreur: ' + err.message + '. Veuillez réessayer.'; }
+    }
+  };
+
+  /* ---- pré-chauffage : dès qu'une ligne est sélectionnée ----------------- */
+  var lastCod = null, warmTimer = null, warmCtrl = null;
+  function statsTabActive() { var t = $('stats-tab'); return t && t.classList.contains('active'); }
+  setInterval(function () {
+    var cod = window.articlesApp && window.articlesApp.currentArticle && window.articlesApp.currentArticle.COD_ART;
+    if (!cod || cod === lastCod) return;
+    lastCod = cod;
+    if (warmTimer) clearTimeout(warmTimer);
+    if (warmCtrl) { try { warmCtrl.abort(); } catch (e) { /* ignore */ } }
+    warmTimer = setTimeout(function () {
+      if (statsTabActive()) return;              // l'onglet est ouvert : loadStats s'en charge
+      warmCtrl = new AbortController();
+      var tab = (window.articlesApp && window.articlesApp.currentStatsTab) || 'achat';
+      fetch(apiUrl() + '?' + buildQS(cod, tab, { warm: 1 }), { signal: warmCtrl.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(function () { /* silencieux */ });
+    }, 1200);
+  }, 400);
+})();
+</script>

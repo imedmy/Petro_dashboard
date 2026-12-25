@@ -1,0 +1,30 @@
+{
+ "created": [
+  "core/stock_ledger.py",
+  "core/management/commands/fill_stock_evolution.py",
+  "apps/articles/stats_smart.py",
+  "apps/articles/templates/articles/_stats_smart_js.html",
+  "apps/articles/sql/optimisation_indexes_stock.sql",
+  "schedule_fill_stock_evolution.bat",
+  "core/permissions.py",
+  "core/page_catalog.py",
+  "core/permissions_views.py",
+  "core/management/commands/sync_pages.py",
+  "core/migrations/0045_v2_modules_pages_stock_ledger.py"
+ ],
+ "modified": [
+  "fill_stock_evolution.py",
+  "core/context_processors.py",
+  "templates/core/permissions.html",
+  "core/models.py",
+  "petro_dashboard/settings.py",
+  "apps/articles/urls.py",
+  "apps/articles/templates/articles/articles.html",
+  "core/urls.py",
+  "apps/users/urls.py",
+  "templates/base.html"
+ ],
+ "stamp": "20261224_164854",
+ "previous_core_migration": "0044_stockevolution",
+ "new_core_migration": "0045_v2_modules_pages_stock_ledger"
+}
