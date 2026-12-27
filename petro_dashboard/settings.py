@@ -411,7 +411,8 @@ PETRO_STATS_SOFT_WAIT = 4.0      # s : au-delà, réponse 202 « pending » + so
 PETRO_STATS_WORKERS = 3          # requêtes SQL lourdes simultanées au maximum
 PETRO_STATS_SQL_TIMEOUT = 90     # s : timeout d'une requête SQL Server (0 = illimité)
 PETRO_STATS_SLOW_LOG = 2.0       # s : seuil d'écriture dans logs/slow_sql.log
-PETRO_STOCK_INV_MODE = 'absolute'     # 'absolute' : qté INV = quantité comptée ; 'delta' : qté INV = écart
+PETRO_STOCK_INV_MODE = 'auto'     # 'absolute' : qté INV = quantité comptée ; 'delta' : qté INV = écart
 PETRO_STOCK_INV_SAME_DAY = 'last'     # inventaire placé en fin de journée ('first' = début)
 PETRO_PERMISSIONS_ENFORCE = True      # False = désactive temporairement le contrôle des droits
 PETRO_PERMISSIONS_UNMAPPED = 'deny'   # route sans page : 'deny' (défaut) ou 'allow'
+PETRO_STOCK_WORKFLOW_MIRROR = True   # copie de diagnostic (avec num_bon) dans stock_evolution_workflow  [STOCK-V3]

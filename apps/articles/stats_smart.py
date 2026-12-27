@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# apps/articles/stats_smart.py   [UPGRADE-STOCK]
+# apps/articles/stats_smart.py   [UPGRADE-STOCK v3]
 """
 Statistiques d'un article : traitement INTELLIGENT des requêtes SQL lentes
 ==========================================================================
@@ -21,9 +21,16 @@ réécrire. Il apporte :
      (logs/slow_sql.log) avec le SQL et la durée. Un résultat partiel (requête
      expirée) n'est JAMAIS mis en cache.
   6. Stock reconstitué + graphique « Stock » lus dans la table ``stock_evolution``
-     (grand-livre) au lieu d'être recalculés à chaque requête (et sans les
-     milliers d'INSERT dans stock_evolution_workflow). L'article ouvert est
+     (grand-livre) au lieu d'être recalculés à chaque requête. L'article ouvert est
      recalculé à la volée si de nouveaux mouvements sont apparus.
+  7. v3 : - graphique du stock = suivi JOURNALIER (solde de fin de journée + min/max du jour)
+            au lieu du solde de fin de mois ;
+          - chaque ligne de l'écran est rapprochée de SA ligne du grand-livre par N° de bon
+            (tolérant) puis (date + quantité) ; chaque ligne du grand-livre n'est attribuée
+            qu'une fois ; ``stock_reconstitue_approx`` = True si seul le solde de fin de journée
+            a pu être utilisé ;
+          - la série lue est copiée (1 seule requête) dans stock_evolution_workflow AVEC num_bon
+            (``PETRO_STOCK_WORKFLOW_MIRROR = False`` pour désactiver).
 """
 import hashlib
 import json
@@ -57,6 +64,8 @@ SOFT_WAIT = _cfg('PETRO_STATS_SOFT_WAIT', 4.0)      # attente max avant de passe
 WORKERS = _cfg('PETRO_STATS_WORKERS', 3)
 SQL_TIMEOUT = _cfg('PETRO_STATS_SQL_TIMEOUT', 90)   # secondes (0 = illimité)
 SLOW_SQL = _cfg('PETRO_STATS_SLOW_LOG', 2.0)        # secondes
+MIRROR = _cfg('PETRO_STOCK_WORKFLOW_MIRROR', True)  # copie diagnostic dans stock_evolution_workflow
+CACHE_VERSION = 'v3'                                # change => les anciennes réponses en cache (solde mensuel) sont ignorées
 
 # journal des requêtes lentes ------------------------------------------------
 try:
@@ -83,6 +92,8 @@ _jobs_lock = threading.Lock()
 # ---------------------------------------------------------------------------
 def _fast_reconstituer(cursor, cod_art, date_min, date_max, session_id=None):
     """Remplace views.reconstituer_stock_evolution : lecture de stock_evolution (MySQL)."""
+    _ctx.used = set()
+    _ctx.daily = None
     if not cod_art:
         _ctx.series = None
         return {'stock_evolution': {}, 'stock_actuel': 0.0}
@@ -91,6 +102,8 @@ def _fast_reconstituer(cursor, cod_art, date_min, date_max, session_id=None):
     _ctx.errors = keep                       # un échec ici ne doit pas empêcher la mise en cache
     series = sl.load_series(cod_art, getattr(_ctx, 'nat_stock', ''), getattr(_ctx, 'val_art', ''))
     _ctx.series = series
+    if MIRROR and session_id:
+        sl.mirror_to_workflow(session_id, cod_art, series)
     evo = {}
     for e in series.events_by_date:
         evo[e['date'].isoformat()] = round(e['total_after'], 2)     # solde fin de journée
@@ -101,14 +114,22 @@ def _fast_after_movement(stock_evolution, date_b, qte_mvt, sign, stock_actuel):
     series = getattr(_ctx, 'series', None)
     if series is None or series.empty():
         return None
-    return round(series.at_date(date_b), 2)          # affiné ensuite par _postprocess (bon + date + qté)
+    used = getattr(_ctx, 'used', None)
+    if used is None:
+        used = _ctx.used = set()
+    # affiné ensuite par _postprocess (N° de bon + date + quantité) ; ici : (date, quantité, sens)
+    return round(series.after_by_date_qty(date_b, qte_mvt, sign, used), 2)
 
 
 def _fast_chart(stock_evolution, date_min, date_max, stock_actuel=0.0):
+    """Suivi JOURNALIER : une valeur par jour (solde de fin de journée)."""
     series = getattr(_ctx, 'series', None)
     if series is None or series.empty():
+        _ctx.daily = None
         return [], []
-    return series.month_end_series(date_min, date_max)
+    daily = series.daily_series(date_min, date_max)
+    _ctx.daily = daily
+    return daily['dates'], daily['values']
 
 
 def install_patches():
@@ -174,26 +195,37 @@ class _FakeRequest:
 
 def _key_of(get):
     items = sorted((k, tuple(get.getlist(k))) for k in get.keys() if k not in ('draw', '_', 'warm', 'nocache'))
+    items.append(('__v', (CACHE_VERSION,)))
     return hashlib.md5(json.dumps(items, ensure_ascii=False).encode('utf-8')).hexdigest()
 
 
 def _postprocess(data, get, series, cod_art):
     rows = data.get('data') or []
+    approx = 0
     if series is not None and not series.empty():
-        for r in rows:
-            v = series.after_for_row(r.get('numero_bon'), r.get('date_b'), r.get('qte_mvt'),
-                                     r.get('val_art'), r.get('nat_stock'))
+        used = set()
+        # les lignes arrivent du plus récent au plus ancien : on attribue du plus ancien au plus récent
+        for r in reversed(rows):
+            v, quality = series.match(r.get('numero_bon'), r.get('date_b'), r.get('qte_mvt'),
+                                      r.get('val_art'), r.get('nat_stock'), used=used)
             if v is not None:
                 r['stock_reconstitue'] = round(v, 2)
-    meta = {'source': 'stock_evolution', 'rows': 0, 'drift': 0.0, 'computed_at': None}
+                r['stock_reconstitue_approx'] = (quality == 'jour')
+                approx += 1 if quality == 'jour' else 0
+    meta = {'source': 'stock_evolution', 'rows': 0, 'drift': 0.0, 'computed_at': None,
+            'approx_rows': approx, 'granularity': 'day'}
     try:
         from core.models import StockEvolutionState
-        st = StockEvolutionState.objects.filter(cod_art=cod_art).first()
+        st = StockEvolutionState.objects.filter(cod_art__in=sl.raw_variants([cod_art])).first()
         if st:
             meta.update(rows=st.nb_rows, drift=float(st.drift), computed_at=st.computed_at.isoformat())
     except Exception:       # pragma: no cover
         pass
     data['stock_meta'] = meta
+    daily = getattr(_ctx, 'daily', None)
+    if daily:
+        data['stock_daily'] = {'min': daily['min'], 'max': daily['max'], 'moves': daily['moves'],
+                               'step': daily['step']}
     return data
 
 
@@ -202,6 +234,8 @@ def _compute(key, items, session_key, user):
     close_old_connections()
     _ctx.errors = 0
     _ctx.series = None
+    _ctx.used = set()
+    _ctx.daily = None
     try:
         get = QueryDict(mutable=True)
         for k, vals in items:

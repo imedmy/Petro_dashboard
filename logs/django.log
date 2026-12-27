@@ -243,3 +243,9 @@ INFO 2026-12-23 15:16:32,748 views Recherche bon: num_com='0039/2024L', code_fou
 INFO 2026-12-23 15:25:46,315 views Recherche bon: num_com='0039/2024L', code_fourn='5233'
 INFO 2026-12-23 15:27:12,866 views Recherche bon: num_com='0039/2024L', code_fourn='5233'
 INFO 2026-12-24 16:08:59,318 views Recherche bon: num_com='0154/2026L', code_fourn='9648'
+INFO 2026-12-25 09:22:48,910 user_management Utilisateur '1760B' créé par 'sitep'
+INFO 2026-12-25 09:23:42,155 user_management Utilisateur '1760B' modifié par 'sitep'
+INFO 2026-12-25 09:25:22,429 user_management Utilisateur '1760B' modifié par 'sitep' (mot de passe réinitialisé)
+INFO 2026-12-25 09:26:46,906 user_management Utilisateur '1760B' modifié par 'sitep' (mot de passe réinitialisé)
+INFO 2026-12-25 09:27:10,858 user_management Utilisateur '1760' modifié par 'sitep'
+INFO 2026-12-25 09:29:41,392 stock_ledger stock_evolution recalculé pour 243000102W

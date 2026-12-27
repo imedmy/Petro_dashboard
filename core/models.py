@@ -1632,26 +1632,33 @@ class NatureBon(models.Model):
         return f"{self.code_nature} - {self.libelle}"       
 
 class StockEvolutionWorkflow(models.Model):
-    """جدول مؤقت لتخزين نتائج stock_evolution للاختبار"""
+    """Copie de diagnostic de stock_evolution pour une session d'écran (même structure + num_bon)  # [STOCK-V3]"""
     session_id = models.CharField(max_length=100, db_index=True)
     cod_art = models.CharField(max_length=50)
     date_b = models.DateField()
-    stock_value = models.DecimalField(max_digits=15, decimal_places=2)
+    stock_value = models.DecimalField(max_digits=15, decimal_places=3)           # stock APRÈS le mouvement
+    stock_before = models.DecimalField(max_digits=15, decimal_places=3, null=True, blank=True)
     movement_type = models.CharField(max_length=50, blank=True, null=True)
-    movement_qty = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    movement_qty = models.DecimalField(max_digits=15, decimal_places=3, default=0)
     nature_bon = models.CharField(max_length=50, blank=True, null=True)
     class_cout = models.CharField(max_length=50, blank=True, null=True)
+    num_bon = models.CharField(max_length=40, blank=True, null=True, db_index=True)   # jointure SQL avec fiche_ebc.num / Etat_bX.numero_bon
+    val_art = models.CharField(max_length=10, default='1')
+    nat_stock = models.CharField(max_length=10, default='1')
+    seq = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'stock_evolution_workflow'
         ordering = ['-date_b']
         indexes = [
             models.Index(fields=['session_id', 'cod_art']),
+            models.Index(fields=['cod_art', 'num_bon'], name='stock_wf_art_num_idx'),
         ]
-    
+
     def __str__(self):
         return f"{self.cod_art} - {self.date_b} - {self.stock_value}"
+
 
 class StockEvolution(models.Model):
     """جدول تطور المخزون لكل مقال"""
@@ -1678,6 +1685,7 @@ class StockEvolution(models.Model):
             models.Index(fields=['cod_art', 'val_art', 'nat_stock']),
             models.Index(fields=['cod_art', 'date_b']),
             models.Index(fields=['cod_art', 'seq'], name='stock_evol_art_seq_idx'),
+            models.Index(fields=['cod_art', 'num_bon'], name='stock_evol_art_num_idx'),
         ]
     
     def __str__(self):

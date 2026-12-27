@@ -79,18 +79,173 @@
     return data;
   }
 
-  function decorateChart() {
-    try {
-      var canvas = $('statsChart');
-      if (!canvas || typeof Chart === 'undefined') return;
-      var ch = Chart.getChart(canvas);
-      if (!ch) return;
-      ch.data.datasets.forEach(function (ds) {
-        if (ds.label && ds.label.indexOf('Stock') !== -1) { ds.label = '📦 Stock reconstitué (solde fin de mois — stock_evolution)'; ds.stepped = 'before'; ds.tension = 0; }
-      });
-      ch.update('none');
-    } catch (e) { /* cosmétique */ }
+  function decorateChart() { /* le libellé et le style du stock sont définis dans renderStatsChart (v3) */ }
+
+  /* ---- graphique (v3) : stock en SUIVI JOURNALIER sur un axe temporel --------------- */
+  var MONTHS = ['jan', 'fév', 'mar', 'avr', 'mai', 'jun', 'juil', 'aoû', 'sep', 'oct', 'nov', 'déc'];
+  function monthLabelToTs(lbl) {
+    var m = /^\s*([^\s\d]+)\s+(\d{2,4})\s*$/.exec(lbl || '');
+    if (!m) return null;
+    var i = MONTHS.indexOf(m[1].toLowerCase());
+    if (i < 0) return null;
+    var y = +m[2]; if (y < 100) y += 2000;
+    return Date.UTC(y, i, 15);                       // mois = un point au milieu du mois
   }
+  function isoToTs(sv) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(sv || '');
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  }
+  function fmtDay(ts) {
+    var d = new Date(ts);
+    return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '/' + d.getUTCFullYear();
+  }
+  function fmtTick(ts, spanDays) {
+    var d = new Date(ts);
+    if (spanDays <= 90) return ('0' + d.getUTCDate()).slice(-2) + '/' + ('0' + (d.getUTCMonth() + 1)).slice(-2);
+    return MONTHS[d.getUTCMonth()].charAt(0).toUpperCase() + MONTHS[d.getUTCMonth()].slice(1) + ' ' + String(d.getUTCFullYear()).slice(-2);
+  }
+  function nf(v) { return (Math.round(v * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  function buildTicks(min, max) {
+    var DAY = 86400000, span = (max - min) / DAY, out = [], t, d;
+    if (span <= 90) {                                  // période courte : un repère toutes les n jours
+      var stepD = span <= 21 ? 1 : (span <= 45 ? 3 : 7);
+      d = new Date(min); t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+      for (; t <= max; t += stepD * DAY) out.push({ value: t });
+      return out;
+    }
+    var months = Math.ceil(span / 30.4), k = Math.max(1, Math.ceil(months / 12));
+    d = new Date(min); var y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (Date.UTC(y, m, 1) < min) m++;
+    for (; ; m += k) {
+      t = Date.UTC(y, m, 1);
+      if (t > max) break;
+      out.push({ value: t });
+    }
+    return out;
+  }
+
+  var legacyRender = (typeof window.renderStatsChart === 'function') ? window.renderStatsChart : null;
+
+  window.renderStatsChart = function (tabType, data) {
+    var canvas = $('statsChart');
+    if (!canvas) { return legacyRender ? legacyRender(tabType, data) : undefined; }
+    var months = data.months || [], quantities = data.quantities || [], datasets = data.datasets || [];
+    var stockLbl = data.stock_months || [], stockVal = data.stock_quantities || [];
+    var daily = data.stock_daily || {};
+
+    /* conversion des libellés en dates */
+    var mTs = months.map(monthLabelToTs);
+    var sTs = stockLbl.map(function (l) { var t = isoToTs(l); return t === null ? monthLabelToTs(l) : t; });
+    if (mTs.some(function (t) { return t === null; }) || sTs.some(function (t) { return t === null; })) {
+      return legacyRender ? legacyRender(tabType, data) : undefined;     // libellés inconnus : ancien rendu
+    }
+    if (typeof Chart === 'undefined') { return legacyRender ? legacyRender(tabType, data) : undefined; }
+
+    var ws = window.articlesApp = window.articlesApp || {};
+    ws.statsCharts = ws.statsCharts || {};
+    try { if (ws.statsCharts[tabType]) { ws.statsCharts[tabType].destroy(); delete ws.statsCharts[tabType]; } } catch (e) { /* ignore */ }
+    try { var old = Chart.getChart(canvas); if (old) old.destroy(); } catch (e) { /* ignore */ }
+
+    var empty = $('statsChartEmpty');
+    if (!empty) {
+      empty = document.createElement('p');
+      empty.id = 'statsChartEmpty';
+      empty.className = 'text-muted text-center mb-0';
+      empty.textContent = 'Aucune donnée pour cette période';
+      canvas.parentNode.insertBefore(empty, canvas.nextSibling);
+    }
+    if (!months.length && !stockVal.length) { canvas.style.display = 'none'; empty.style.display = ''; return; }
+    canvas.style.display = ''; empty.style.display = 'none';
+
+    var ctx = canvas.getContext('2d');
+    var all = [];
+    var chartDatasets = [];
+
+    if (datasets.length > 0) {
+      datasets.forEach(function (ds) {
+        var pts = (ds.data || []).map(function (v, i) { return { x: mTs[i], y: v }; });
+        chartDatasets.push(Object.assign({}, ds, { data: pts, yAxisID: 'y', tension: 0.25 }));
+      });
+    } else if (months.length) {
+      var labels = { achat: 'Quantité achetée', consommation: 'Quantité consommée', conso: 'Quantité consommée',
+                     retours: 'Quantité retournée', prestations: 'Quantité prestée', mouvements: 'Évolution des mouvements' };
+      var colors = { achat: ['#0d6efd', 'rgba(13,110,253,.2)'], consommation: ['#dc3545', 'rgba(220,53,69,.2)'],
+                     conso: ['#dc3545', 'rgba(220,53,69,.2)'], retours: ['#198754', 'rgba(25,135,84,.2)'],
+                     prestations: ['#6f42c1', 'rgba(111,66,193,.2)'], mouvements: ['#6f42c1', 'rgba(111,66,193,.2)'] };
+      var c = colors[tabType] || colors.consommation;
+      chartDatasets.push({
+        label: (labels[tabType] || 'Valeur') + ' (total mensuel)',
+        data: quantities.map(function (v, i) { return { x: mTs[i], y: v }; }),
+        borderColor: c[0], backgroundColor: c[1], borderWidth: 2, fill: true, tension: 0.25,
+        pointBackgroundColor: c[0], yAxisID: 'y'
+      });
+    }
+    chartDatasets.forEach(function (ds) { (ds.data || []).forEach(function (p) { all.push(p.x); }); });
+
+    var hasDaily = stockVal.length > 0;
+    if (hasDaily) {
+      var moves = daily.moves || [], mins = daily.min || [], maxs = daily.max || [];
+      chartDatasets.push({
+        label: '📦 Stock reconstitué (suivi journalier)',
+        data: stockVal.map(function (v, i) { return { x: sTs[i], y: v }; }),
+        borderColor: '#fd7e14', backgroundColor: 'rgba(253,126,20,.12)', borderWidth: 2,
+        fill: true, stepped: 'before', tension: 0, yAxisID: 'y', order: 0,
+        pointRadius: function (c) { return (moves[c.dataIndex] || 0) > 0 ? 3 : 0; },
+        pointHoverRadius: 6, pointBackgroundColor: '#fd7e14', pointBorderColor: '#fff', pointBorderWidth: 1,
+        _moves: moves, _mins: mins, _maxs: maxs
+      });
+      sTs.forEach(function (t) { all.push(t); });
+    }
+    if (!all.length) { canvas.style.display = 'none'; empty.style.display = ''; return; }
+    var xmin = Math.min.apply(null, all), xmax = Math.max.apply(null, all);
+    if (xmin === xmax) { xmin -= 86400000; xmax += 86400000; }
+    var span = (xmax - xmin) / 86400000;
+
+    try {
+      ws.statsCharts[tabType] = new Chart(ctx, {
+        type: 'line',
+        data: { datasets: chartDatasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, parsing: false, animation: false,
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          plugins: {
+            legend: { position: 'top' },
+            tooltip: {
+              callbacks: {
+                title: function (items) { return items.length ? fmtDay(items[0].parsed.x) : ''; },
+                label: function (item) {
+                  var ds = item.dataset;
+                  return ' ' + ds.label + ' : ' + nf(item.parsed.y);
+                },
+                afterBody: function (items) {
+                  var it = items && items[0], ds = it && it.dataset;
+                  if (!ds || !ds._moves) return '';
+                  var i = it.dataIndex, n = ds._moves[i] || 0;
+                  var lines = [];
+                  if (n > 0) lines.push('Mouvements ce jour : ' + n + '  (min ' + nf(ds._mins[i]) + ' / max ' + nf(ds._maxs[i]) + ')');
+                  else lines.push('Aucun mouvement (solde reporté)');
+                  return lines;
+                }
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, title: { display: true, text: 'Quantité / Stock' } },
+            x: {
+              type: 'linear', min: xmin, max: xmax, title: { display: true, text: 'Date' },
+              afterBuildTicks: function (scale) { scale.ticks = buildTicks(xmin, xmax); },
+              ticks: { autoSkip: false, maxRotation: 0, callback: function (v) { return fmtTick(v, span); } },
+              grid: { color: 'rgba(0,0,0,.06)' }
+            }
+          }
+        }
+      });
+    } catch (e) {
+      console.error('Erreur lors de la création du graphique:', e);
+      if (legacyRender) { canvas.style.display = ''; empty.style.display = 'none'; legacyRender(tabType, data); }
+    }
+  };
 
   function render(data, tabType) {
     if (typeof renderStatsTable === 'function') renderStatsTable(data, tabType);
@@ -110,9 +265,13 @@
       (fromClient ? ' (cache navigateur)' : (sm.cached ? ' (cache serveur' + (sm.stale ? ', rafraîchi en arrière-plan' : '') + ')' : '')));
     var m = data.stock_meta;
     if (m && m.rows) {
-      parts.push('Stock reconstitué : grand-livre <code>stock_evolution</code>, ' + m.rows + ' lignes' +
+      parts.push('Stock reconstitué : grand-livre <code>stock_evolution</code>, ' + m.rows + ' lignes, suivi journalier' +
         (m.computed_at ? ', calculé le ' + String(m.computed_at).replace('T', ' ').substr(0, 16) : '') +
         (m.drift && Math.abs(m.drift) > 0.0005 ? ' — <span class="text-warning">écart résiduel vs STOCK : ' + m.drift.toFixed(3) + '</span>' : ''));
+      if (m.approx_rows) {
+        parts.push('<span class="text-muted" title="Le N° de bon / la date+quantité n\'ont pas été retrouvés dans le grand-livre : solde de fin de journée utilisé">' +
+          m.approx_rows + ' ligne(s) au solde de fin de journée (≈)</span>');
+      }
     } else if (m) {
       parts.push('<span class="text-warning">Aucune ligne dans stock_evolution pour cet article (lancez fill_stock_evolution.py).</span>');
     }

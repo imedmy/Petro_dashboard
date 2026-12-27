@@ -30,16 +30,16 @@
         <div class="row g-3">
           <div class="col-md-6">
             <label class="form-label" for="f_username">Identifiant <span class="text-danger">*</span></label>
-            <input type="text" id="f_username" name="username" class="form-control" value="{{ edit_user.username }}" required autofocus>
+            <input type="text" id="f_username" name="username" class="form-control" value="{{ f.username }}" required autofocus>
           </div>
           <div class="col-md-6"></div>
           <div class="col-md-6">
             <label class="form-label" for="f_first">Prénom</label>
-            <input type="text" id="f_first" name="first_name" class="form-control" value="{{ edit_user.first_name }}">
+            <input type="text" id="f_first" name="first_name" class="form-control" value="{{ f.first_name }}">
           </div>
           <div class="col-md-6">
             <label class="form-label" for="f_last">Nom</label>
-            <input type="text" id="f_last" name="last_name" class="form-control" value="{{ edit_user.last_name }}">
+            <input type="text" id="f_last" name="last_name" class="form-control" value="{{ f.last_name }}">
           </div>
         </div>
       </div>
@@ -51,15 +51,15 @@
         <div class="row g-3">
           <div class="col-md-6">
             <label class="form-label" for="f_email">Adresse e-mail</label>
-            <input type="email" id="f_email" name="email" class="form-control" value="{{ edit_user.email }}">
+            <input type="email" id="f_email" name="email" class="form-control" value="{{ f.email }}">
           </div>
           <div class="col-md-6">
             <label class="form-label" for="f_phone">Téléphone</label>
-            <input type="text" id="f_phone" name="phone" class="form-control" value="{{ edit_user.phone|default_if_none:'' }}">
+            <input type="text" id="f_phone" name="phone" class="form-control" value="{{ f.phone|default_if_none:'' }}" maxlength="20">
           </div>
           <div class="col-12">
             <label class="form-label" for="f_address">Adresse</label>
-            <input type="text" id="f_address" name="address" class="form-control" value="{{ edit_user.address|default_if_none:'' }}">
+            <input type="text" id="f_address" name="address" class="form-control" value="{{ f.address|default_if_none:'' }}">
           </div>
         </div>
       </div>
@@ -69,15 +69,36 @@
       <div class="card-header"><i class="bi bi-shield-check text-primary"></i> Accès</div>
       <div class="card-body">
         <div class="form-check form-switch mb-3">
-          <input type="checkbox" role="switch" name="is_active" id="f_active" class="form-check-input" {% if not edit_user or edit_user.is_active %}checked{% endif %}>
+          <input type="checkbox" role="switch" name="is_active" id="f_active" class="form-check-input" {% if not f or f.is_active %}checked{% endif %}>
           <label class="form-check-label" for="f_active"><strong>Compte actif</strong><br><span class="text-muted small">Un compte désactivé ne peut plus se connecter.</span></label>
         </div>
         <div class="form-check form-switch">
-          <input type="checkbox" role="switch" name="is_staff" id="f_staff" class="form-check-input" {% if edit_user.is_staff %}checked{% endif %}>
+          <input type="checkbox" role="switch" name="is_staff" id="f_staff" class="form-check-input" {% if f.is_staff %}checked{% endif %}>
           <label class="form-check-label" for="f_staff"><strong>Administrateur</strong><br><span class="text-muted small">Accès à l'administration et au suivi des sessions utilisateurs.</span></label>
         </div>
+      </div>
+    </div>
+
+    <div class="card uf-card mb-3">
+      <div class="card-header"><i class="bi bi-key text-primary"></i> Mot de passe</div>
+      <div class="card-body">
         {% if not edit_user %}
-        <div class="alert alert-info mt-3 mb-0 small"><i class="bi bi-info-circle"></i> Un mot de passe temporaire est attribué lors de la création du compte. Les droits d'accès aux écrans se définissent ensuite dans « Permissions ».</div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="f_pw1">Mot de passe <span class="text-muted small">(facultatif)</span></label>
+            <input type="password" id="f_pw1" name="password1" class="form-control" autocomplete="new-password">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="f_pw2">Confirmation</label>
+            <input type="password" id="f_pw2" name="password2" class="form-control" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="alert alert-info mt-3 mb-0 small"><i class="bi bi-info-circle"></i> Laissez vide : un mot de passe temporaire aléatoire est généré et affiché une seule fois après la création. Le mot de passe respecte la politique de sécurité de l'application. Les droits d'accès aux écrans se définissent ensuite dans « Permissions ».</div>
+        {% else %}
+        <div class="form-check form-switch">
+          <input type="checkbox" role="switch" name="reset_password" id="f_reset" class="form-check-input">
+          <label class="form-check-label" for="f_reset"><strong>Réinitialiser le mot de passe</strong><br><span class="text-muted small">Génère un nouveau mot de passe temporaire (affiché une seule fois après l'enregistrement).</span></label>
+        </div>
         {% endif %}
       </div>
     </div>

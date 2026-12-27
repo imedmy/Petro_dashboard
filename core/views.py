@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.utils.translation import gettext_lazy as _
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.contrib.auth.password_validation import validate_password  # [STOCK-V3] (NameError validate_password)
 from django.db.models import Sum, Q, Max
 from django.core.paginator import Paginator
 import traceback
@@ -5567,3 +5568,7 @@ def mark_notification_as_read(request, notification_id):
     notification.is_read = True
     notification.save()
     return JsonResponse({'status': 'success'})    
+
+
+# [STOCK-V3] vues de gestion des utilisateurs (remplacent les anciennes définitions ci-dessus)
+from .user_management import user_create_view, user_edit_view, user_delete_view  # noqa: E402,F401

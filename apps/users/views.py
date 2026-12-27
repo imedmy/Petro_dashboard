@@ -239,3 +239,7 @@ def api_delete_permission(request, perm_id):
         return JsonResponse({'success': True})
     
     return JsonResponse({'success': False}, status=400)
+
+
+# [STOCK-V3] vues utilisateurs unifiées (remplacent les définitions ci-dessus)
+from core.user_management import user_create_view, user_edit_view, user_delete_view  # noqa: E402,F401
