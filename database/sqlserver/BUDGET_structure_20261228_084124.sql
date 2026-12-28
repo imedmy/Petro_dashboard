@@ -1,0 +1,18 @@
+-- ============================================
+-- Table Structure: BUDGET
+-- Exported: 2026-12-28 08:41:29
+-- ============================================
+
+IF OBJECT_ID('BUDGET', 'U') IS NOT NULL DROP TABLE [BUDGET];
+CREATE TABLE [BUDGET] (
+    [ANNEE] NVARCHAR(4) NOT NULL,
+    [CLASS_COUT] NVARCHAR(4) NOT NULL,
+    [CENTR_RESP] NVARCHAR(3) NOT NULL,
+    [ORIGINE] NVARCHAR(5) NOT NULL,
+    [EXP_INVEST] NVARCHAR(5) NOT NULL,
+    [REAL_ANTER] NVARCHAR(53) NULL,
+    [PREV_INIT] NVARCHAR(53) NULL,
+    [REALISAT] NVARCHAR(53) NULL,
+    [REALIS_PRO] NVARCHAR(53) NULL,
+    [BUDGET_PRO] NVARCHAR(53) NULL
+);

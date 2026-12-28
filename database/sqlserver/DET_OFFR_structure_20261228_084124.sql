@@ -1,0 +1,20 @@
+-- ============================================
+-- Table Structure: DET_OFFR
+-- Exported: 2026-12-28 08:41:36
+-- ============================================
+
+IF OBJECT_ID('DET_OFFR', 'U') IS NOT NULL DROP TABLE [DET_OFFR];
+CREATE TABLE [DET_OFFR] (
+    [NU_DOSSIER] NVARCHAR(10) NOT NULL,
+    [CODE_FOURN] NVARCHAR(4) NOT NULL,
+    [N_VARIANTE] NVARCHAR(1) NOT NULL,
+    [ITEM] NVARCHAR(3) NOT NULL,
+    [QTE] NVARCHAR(24) NOT NULL,
+    [PRIX_UNIT] NVARCHAR(53) NULL,
+    [TVA] NVARCHAR(24) NULL,
+    [FODEC] NVARCHAR(24) NULL,
+    [CICT] NVARCHAR(24) NULL,
+    [RED_F] NVARCHAR(24) NULL,
+    [REMISE] NVARCHAR(24) NULL,
+    [RETENUE] NVARCHAR(5) NULL
+);

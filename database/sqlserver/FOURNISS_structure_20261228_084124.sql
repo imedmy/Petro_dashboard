@@ -1,0 +1,18 @@
+-- ============================================
+-- Table Structure: FOURNISS
+-- Exported: 2026-12-28 08:41:36
+-- ============================================
+
+IF OBJECT_ID('FOURNISS', 'U') IS NOT NULL DROP TABLE [FOURNISS];
+CREATE TABLE [FOURNISS] (
+    [CODE_FOURN] NVARCHAR(4) NOT NULL,
+    [LIB_FOURN] NVARCHAR(30) NOT NULL,
+    [ADRESSE] NVARCHAR(50) NULL,
+    [VILLE] NVARCHAR(20) NULL,
+    [COD_POSTAL] NVARCHAR(12) NULL,
+    [CODE_PAYS] NVARCHAR(2) NOT NULL,
+    [TELEPHONE] NVARCHAR(15) NULL,
+    [FAX] NVARCHAR(15) NULL,
+    [NOTE] NVARCHAR(24) NULL,
+    [E_MAIL] NVARCHAR(50) NULL
+);

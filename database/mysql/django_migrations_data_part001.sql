@@ -1,0 +1,77 @@
+-- ============================================
+-- Table Data: django_migrations
+-- Part: 1
+-- Exported: 2026-12-28 09:04:26
+-- ============================================
+
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (1, 'contenttypes', '0001_initial', '2025-08-13 08:50:27');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (2, 'contenttypes', '0002_remove_content_type_name', '2025-08-13 08:50:30');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (3, 'auth', '0001_initial', '2025-08-13 08:50:33');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (4, 'auth', '0002_alter_permission_name_max_length', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (5, 'auth', '0003_alter_user_email_max_length', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (6, 'auth', '0004_alter_user_username_opts', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (7, 'auth', '0005_alter_user_last_login_null', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (8, 'auth', '0006_require_contenttypes_0002', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (9, 'auth', '0007_alter_validators_add_error_messages', '2025-08-13 08:50:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (10, 'auth', '0008_alter_user_username_max_length', '2025-08-13 08:50:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (11, 'auth', '0009_alter_user_last_name_max_length', '2025-08-13 08:50:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (12, 'auth', '0010_alter_group_name_max_length', '2025-08-13 08:50:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (13, 'auth', '0011_update_proxy_permissions', '2025-08-13 08:50:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (14, 'auth', '0012_alter_user_first_name_max_length', '2025-08-13 08:50:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (15, 'accounts', '0001_initial', '2025-08-13 08:50:40');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (16, 'admin', '0001_initial', '2025-08-13 08:50:42');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (17, 'admin', '0002_logentry_remove_auto_add', '2025-08-13 08:50:42');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (18, 'admin', '0003_logentry_add_action_flag_choices', '2025-08-13 08:50:42');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (19, 'sessions', '0001_initial', '2025-08-13 08:50:43');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (20, 'core', '0001_initial', '2025-08-14 07:45:29');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (21, 'core', '0002_article_articlefamily', '2025-09-05 09:58:41');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (22, 'core', '0003_alter_articlefamily_options_and_more', '2025-09-05 15:20:20');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (23, 'core', '0004_remove_articlefamily_created_at_and_more', '2025-09-05 15:29:22');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (24, 'core', '0005_alter_articlefamily_options_articlefamily_full_code', '2025-09-06 06:55:48');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (25, 'core', '0006_articlesql_caracteristique', '2025-09-07 10:24:11');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (26, 'core', '0007_alter_caracteristique_nom', '2025-09-08 10:44:25');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (27, 'core', '0008_alter_caracteristique_options_and_more', '2025-09-08 10:44:32');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (28, 'core', '0009_caracteristique_parent_and_more', '2025-09-09 06:24:31');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (29, 'core', '0010_articleimage_articlecaracteristique', '2025-09-10 15:40:11');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (30, 'core', '0011_serialunit_delete_article_alter_articleimage_image_and_more', '2025-09-15 09:58:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (31, 'core', '0012_typemouvement', '2025-09-15 10:06:42');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (32, 'core', '0013_naturestock', '2025-10-07 06:54:16');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (33, 'core', '0014_valeurarticle', '2025-10-07 08:50:04');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (34, 'core', '0015_etapedossier', '2025-10-07 09:11:23');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (35, 'core', '0016_etapedossier_influence', '2025-10-07 09:32:44');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (36, 'core', '0017_suividossier', '2025-10-30 14:13:15');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (37, 'core', '0018_remove_suividossier_email_suividossier_email_data', '2025-10-31 06:57:30');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (38, 'core', '0019_alter_suividossier_date_etape_piecejointeetape', '2025-10-31 10:44:39');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (40, 'core', '0020_etatb1view', '2025-11-01 15:43:22');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (41, 'core', '0021_avisarrivee_alter_etatb1view_item_detailavis', '2025-11-03 07:39:28');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (42, 'core', '0022_remove_avisarrivee_date_com_avisarrivee_dat_com_and_more', '2025-11-03 15:33:48');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (43, 'core', '0023_detailavis_conformite', '2025-11-04 10:29:21');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (44, 'core', '0024_suividossier_date_avis_suividossier_bct_and_more', '2025-11-05 07:06:54');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (45, 'core', '0025_rename_date_avis_suividossier_date_avis', '2025-11-05 09:24:07');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (46, 'core', '0026_piecejointeavis', '2025-11-05 14:06:55');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (47, 'core', '0027_alter_detailavis_conformite', '2025-11-06 13:55:41');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (48, 'core', '0028_alter_suividossier_influence_sur_dossier', '2025-11-06 16:11:43');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (49, 'core', '0029_personnel_tache_tiers_piecejointetache_engin_and_more', '2025-11-07 07:54:44');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (50, 'core', '0030_alter_tiers_type_tiers', '2025-11-07 13:21:03');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (51, 'core', '0031_citerne_planningtache_tache_planning_barremage', '2025-11-08 10:14:38');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (52, 'core', '0032_alter_engin_options_remove_engin_tache_engin_actif_and_more', '2025-11-08 16:00:19');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (53, 'core', '0033_lecturejauge_lecturepompe', '2025-11-09 06:31:44');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (54, 'core', '0034_alter_planningtache_options_planningtache_libelle', '2025-11-09 08:26:55');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (55, 'core', '0035_equipement_engin_numero_bp_and_more', '2025-11-09 08:56:04');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (56, 'core', '0036_alter_tache_planning', '2025-11-09 10:35:42');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (57, 'core', '0037_service_engin_created_at_and_more', '2025-11-10 06:27:41');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (58, 'core', '0038_alter_service_options_notification', '2025-11-10 15:08:07');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (59, 'core', '0039_add_article_analysis_workflow', '2026-05-11 10:42:34');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (60, 'core', '0040_add_article_correlation_tables', '2026-05-11 14:38:01');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (61, 'core', '0041_naturebon', '2026-05-18 10:44:38');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (62, 'core', '0042_alter_naturebon_options', '2026-05-18 14:33:35');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (63, 'core', '0043_stockevolutionworkflow', '2026-06-10 17:40:47');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (64, 'core', '0044_stockevolution', '2026-06-12 15:47:46');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (65, 'projets', '0001_initial', '2026-08-28 14:40:46');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (66, 'projets', '0002_alter_tacheprojet_responsable', '2026-08-28 16:31:07');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (67, 'projets', '0003_realisation_referenceprocedure_detailsrealisation', '2026-09-06 07:29:53');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (68, 'projets', '0004_remove_detailsrealisation_conforme_and_more', '2026-09-06 09:11:27');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (69, 'accounts', '0002_user_session_tracking', '2026-12-24 10:31:45');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (70, 'core', '0045_v2_modules_pages_stock_ledger', '2026-12-24 15:54:21');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (71, 'core', '0046_stock_ledger_v3', '2026-12-25 08:17:41');
+INSERT INTO `django_migrations` (`id`, `app`, `name`, `applied`) VALUES (72, 'assainissement', '0001_initial', '2026-12-27 10:11:53');

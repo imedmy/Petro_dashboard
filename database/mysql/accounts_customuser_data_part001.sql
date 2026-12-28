@@ -1,0 +1,10 @@
+-- ============================================
+-- Table Data: accounts_customuser
+-- Part: 1
+-- Exported: 2026-12-28 09:04:23
+-- ============================================
+
+INSERT INTO `accounts_customuser` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `phone`, `address`, `created_at`, `updated_at`) VALUES (1, 'pbkdf2_sha256$1000000$ZAlLSEMBSvpF0Ga8EQQbGo$MPSm0OewScXuZNCaCzUFQJxMQG/BSrU/eebOX0CubZs=', '2026-12-27 10:43:52', 1, 'sitep', '', '', 'imedmy@gmail.com', 1, 1, '2025-08-13 08:51:36', '93242069', 'None', '2025-08-13 08:51:37', '2025-08-15 08:06:56');
+INSERT INTO `accounts_customuser` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `phone`, `address`, `created_at`, `updated_at`) VALUES (3, 'pbkdf2_sha256$1000000$ZHGFDXY2A3kfLdMVik9Dq9$GgjBQwJVJwn1eA9/JCdBwhy+SqeyOiTcH8I3mPiLdvw=', NULL, 0, '1815', 'ImedEddine', 'Elmekki', 'Imed@sitep.com.tn', 1, 1, '2025-11-07 17:11:54', '', NULL, '2025-11-07 17:11:54', '2025-11-07 17:11:54');
+INSERT INTO `accounts_customuser` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `phone`, `address`, `created_at`, `updated_at`) VALUES (4, 'pbkdf2_sha256$1000000$nUrDC162q7ePAQIcafMNcQ$hxjtSmzgJ/Of8LfKjS/0BFi1IpzfunpK0oKa1ICXK6s=', '2026-12-25 08:27:25', 0, '1760', 'Bassem', 'Elhajri', '', 0, 1, '2026-12-25 08:22:47', NULL, NULL, '2026-12-25 08:22:48', '2026-12-25 08:27:10');
+INSERT INTO `accounts_customuser` (`id`, `password`, `last_login`, `is_superuser`, `username`, `first_name`, `last_name`, `email`, `is_staff`, `is_active`, `date_joined`, `phone`, `address`, `created_at`, `updated_at`) VALUES (5, 'pbkdf2_sha256$1000000$oZ4ClC3O5RhRJe2ZMNWIzh$IWNWpO5Via1GRFuJHnuO8DTii7/xbXFDPmvyxOv3qJQ=', '2026-12-27 10:44:27', 0, '1914', 'LASSAAD', 'SFIFIR', '', 0, 1, '2026-12-27 10:42:33', NULL, NULL, '2026-12-27 10:42:34', '2026-12-27 10:42:56');
