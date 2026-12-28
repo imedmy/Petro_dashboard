@@ -1809,6 +1809,20 @@ function buildLikeCondition(value, operator) {
 })();
 </script>
 
+<!-- [ASSAIN] Campagnes d'assainissement : données pour l'onglet « Détails (Déclassé) » -->
+<style>
+.declasse-camp { background:#fff; border:1px solid #f1c0c4; border-left:4px solid #dc3545; border-radius:10px; padding:.75rem 1rem; margin-bottom:.75rem; }
+.declasse-camp-head { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+</style>
+<script>
+window.PETRO_ASSAIN = {
+    codesUrl: "{% url 'assainissement:article_codes' %}",
+    articleUrl: "{% url 'assainissement:article_declasse' '__COD__' %}",
+    campagneUrl: "{% url 'assainissement:campagne_detail' 1234 %}".replace('1234', '__Y__'),
+    indexUrl: "{% url 'assainissement:index' %}"
+};
+</script>
+
 <script src="{% static 'articles/js/articles-table.js' %}"></script>
 <script src="{% static 'articles/js/related-stats.js' %}"></script>
 <script src="{% static 'articles/js/ai-advice.js' %}"></script>

@@ -186,7 +186,7 @@ window.articlesApp = window.articlesApp || {};
          createdRow: function(row, data, dataIndex) {
              if (!data) return;
              const classCout = data.CLASS_COUT || '';
-             const isDeclasse = String(classCout).trim().startsWith('029');
+             const isDeclasse = window.isArticleDeclasse(data);   // [ASSAIN]
              // ✅ السطر مخدوش (line-through) عبر الكلاس declasse-row (CSS في articles.html)
              if (isDeclasse) {
                  $(row).addClass('declasse-row');
@@ -383,9 +383,34 @@ window.articlesApp = window.articlesApp || {};
  // =====================================================================
  // ✅ NOUVEAU : Article déclassé (Classe Coût commençant par 029)
  // =====================================================================
+ // [ASSAIN] Article déclassé = classe coût 029  OU  article déclassé lors d'une campagne d'assainissement
+ window.PETRO_DECLASSE_CODES = window.PETRO_DECLASSE_CODES || {};
  window.isArticleDeclasse = function(row) {
-     return !!row && String(row.CLASS_COUT || '').trim().startsWith('029');
+     if (!row) return false;
+     if (String(row.CLASS_COUT || '').trim().startsWith('029')) return true;
+     return !!window.PETRO_DECLASSE_CODES[String(row.COD_ART || '').trim()];
  };
+
+ // [ASSAIN] charge (une seule fois) la liste des articles déclassés en campagne, puis re-marque les lignes affichées
+ (function loadAssainCodes() {
+     const cfg = window.PETRO_ASSAIN || {};
+     if (!cfg.codesUrl || !window.fetch) return;
+     fetch(cfg.codesUrl, { credentials: 'same-origin' })
+         .then(function(r) { return r.ok ? r.json() : null; })
+         .then(function(j) {
+             if (!j || !j.codes) return;
+             window.PETRO_DECLASSE_CODES = j.codes;
+             const dt = window.articlesApp && window.articlesApp.dataTable;
+             if (dt) {
+                 dt.rows().every(function() {
+                     const node = this.node();
+                     if (node) $(node).toggleClass('declasse-row', window.isArticleDeclasse(this.data()));
+                 });
+             }
+             if (window.articlesApp && window.articlesApp.currentArticle) enableSecondaryTabs();
+         })
+         .catch(function() {});
+ })();
 
  // =====================================================================
  // ✅ NOUVEAU : Onglet CODIFICATION - explication du code article
@@ -548,6 +573,101 @@ window.articlesApp = window.articlesApp || {};
      return y + ' an(s)' + (m ? ' ' + m + ' mois' : '');
  }
 
+ // =====================================================================
+ // [ASSAIN] Onglet « Détails (Déclassé) » : historique des campagnes d'assainissement de l'article
+ // =====================================================================
+ function assainFmtN(n, d) {
+     return Number(n || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+ }
+ function assainItem(icon, label, value, extra) {
+     return '<div class="declasse-item"><div class="declasse-item-label"><i class="bi ' + icon + ' me-1"></i>' + label + '</div>' +
+            '<div class="declasse-item-value" style="font-size:1rem">' + value + '</div>' +
+            (extra ? '<small class="text-muted">' + extra + '</small>' : '') + '</div>';
+ }
+ function assainLocalisation(h) {
+     const chain = h.localisation || [];
+     let html = '';
+     if (chain.length) {
+         html += chain.map(function(c, i) {
+             return '<span class="badge ' + (i === 0 ? 'bg-info text-dark' : 'bg-primary') + '">' +
+                    escapeHtml((c.type || (i === 0 ? 'Emballage' : 'Regroupement')) + ' ' + c.code) + '</span>';
+         }).join(' <i class="bi bi-arrow-right text-muted"></i> ');
+         const lieu = chain.map(function(c) { return c.lieu; }).filter(Boolean).pop();
+         if (lieu) html += ' <i class="bi bi-arrow-right text-muted"></i> <span class="badge bg-success"><i class="bi bi-geo-alt me-1"></i>' + escapeHtml(lieu) + '</span>';
+     } else if (h.emballage || h.regroupement) {
+         html += '<span class="badge bg-info text-dark">' + escapeHtml((h.type_colis || 'Emballage') + ' ' + (h.emballage || '')) + '</span>';
+         if (h.regroupement && h.regroupement !== h.emballage) {
+             html += ' <i class="bi bi-arrow-right text-muted"></i> <span class="badge bg-primary">' +
+                     escapeHtml((h.nature_regroupement || 'Regroupement') + ' ' + h.regroupement) + '</span>';
+         }
+     }
+     return html;
+ }
+ function renderDeclasseHistory(j) {
+     const cfg = window.PETRO_ASSAIN || {};
+     const rows = j.historique || [];
+     const campUrl = function(y) { return (cfg.campagneUrl || '#').replace('__Y__', y); };
+     let html = '<h6 class="mb-2"><i class="bi bi-recycle text-success me-1"></i>Campagnes d\'assainissement</h6>';
+     if (!rows.length) {
+         return html + '<div class="alert alert-secondary small mb-0"><i class="bi bi-info-circle me-1"></i>' +
+             'Cet article est en classe 029 mais ne figure dans aucune campagne enregistrée.' +
+             (cfg.indexUrl ? ' <a href="' + cfg.indexUrl + '">Charger les résultats des campagnes</a>.' : '') + '</div>';
+     }
+     const years = rows.filter(function(r) { return r.decision === 'DECLASSE'; }).map(function(r) { return r.annee; });
+     if (years.length) {
+         html += '<div class="mb-2 small">Déclassé lors de <strong>' + years.length + '</strong> campagne(s) : ' +
+             years.map(function(y) { return '<a class="badge bg-danger text-decoration-none" href="' + campUrl(y) + '">' + y + '</a>'; }).join(' ') + '</div>';
+     }
+     const DEC = { DECLASSE: 'bg-danger', CONSERVE: 'bg-success', A_EXAMINER: 'bg-warning text-dark' };
+     rows.forEach(function(h) {
+         const cls = [h.classe_cout ? 'Cls ' + h.classe_cout : '', h.service].filter(Boolean).join(' · ');
+         html += '<div class="declasse-camp">' +
+             '<div class="declasse-camp-head">' +
+                 '<span class="badge bg-dark fs-6">' + h.annee + '</span> ' +
+                 '<a href="' + campUrl(h.annee) + '" class="fw-semibold text-decoration-none">Campagne ' + h.annee + '</a> ' +
+                 '<span class="badge ' + (DEC[h.decision] || 'bg-secondary') + '">' + escapeHtml(h.decision_label) + '</span> ' +
+                 '<span class="badge bg-light text-dark border">' + escapeHtml(h.origine_label) + '</span>' +
+                 (h.avis_technique ? ' <span class="text-muted small">Avis technique : <strong>' + escapeHtml(h.avis_technique) + '</strong></span>' : '') +
+             '</div>' +
+             '<div class="declasse-grid mt-2">' +
+                 assainItem('bi-geo-alt', 'Emplacement', escapeHtml(h.emplacement || '—'), escapeHtml(cls)) +
+                 assainItem('bi-box-seam', 'Quantité', assainFmtN(h.qte, 2), escapeHtml(h.unite || '')) +
+                 assainItem('bi-currency-exchange', 'PUMP (TND)', assainFmtN(h.pump, 3)) +
+                 assainItem('bi-cash-coin', 'Valeur (TND)', assainFmtN(h.valeur, 3), h.pct_valeur !== null ? 'Valorisation ' + assainFmtN(h.pct_valeur, 0) + ' %' : '') +
+                 assainItem('bi-calendar-check', 'Dernier mouvement', h.date_dernier_mvt ? formatDate(h.date_dernier_mvt) : '—', escapeHtml(h.nature_stock || '')) +
+                 assainItem('bi-collection', 'Lot', escapeHtml(h.lot || '—')) +
+             '</div>' +
+             (assainLocalisation(h) ? '<div class="mt-2 small"><i class="bi bi-pin-map me-1 text-muted"></i><strong>Conditionnement :</strong> ' + assainLocalisation(h) + '</div>' : '') +
+             (h.observation ? '<div class="mt-1 small text-muted"><i class="bi bi-chat-left-text me-1"></i>' + escapeHtml(h.observation) + '</div>' : '') +
+         '</div>';
+     });
+     return html;
+ }
+ window.loadDeclasseHistory = function(codArt) {
+     const cfg = window.PETRO_ASSAIN || {};
+     const content = document.getElementById('declasseContent');
+     if (!cfg.articleUrl || !content || !codArt) return;
+     let box = document.getElementById('declasseHistory');
+     if (!box) {
+         box = document.createElement('div');
+         box.id = 'declasseHistory';
+         box.className = 'mt-4';
+         content.appendChild(box);
+     }
+     box.innerHTML = '<div class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Chargement de l\'historique d\'assainissement…</div>';
+     fetch(cfg.articleUrl.replace('__COD__', encodeURIComponent(codArt)), { credentials: 'same-origin' })
+         .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+         .then(function(j) {
+             const cur = window.articlesApp && window.articlesApp.currentArticle;
+             if (!cur || cur.COD_ART !== codArt) return;       // l'utilisateur a changé d'article entre-temps
+             box.innerHTML = renderDeclasseHistory(j);
+         })
+         .catch(function(err) {
+             box.innerHTML = '<div class="alert alert-warning py-2 small mb-0">Historique d\'assainissement indisponible (' +
+                 escapeHtml(String((err && err.message) || err)) + ').</div>';
+         });
+ };
+
  window.loadDeclasseDetails = function(article) {
      const content = document.getElementById('declasseContent');
      const empty = document.getElementById('declasseEmpty');
@@ -607,6 +727,7 @@ window.articlesApp = window.articlesApp || {};
              '<button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById(\'stats-tab\').click()"><i class="bi bi-bar-chart-line me-1"></i>Voir les statistiques</button>' +
          '</div>';
      content.style.display = 'block';
+     if (typeof window.loadDeclasseHistory === 'function') window.loadDeclasseHistory(article.COD_ART);   // [ASSAIN]
  };
 
  // ✅ دوال مساعدة

@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Assainissement des stocks - Pétro Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.as-page .as-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem; }
+.as-page .as-head h2 { margin:0; font-size:1.5rem; }
+.as-card { background:#fff; border:1px solid #e9ecef; border-radius:12px; padding:1rem 1.25rem; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+.as-card h5 { font-size:1rem; margin-bottom:.75rem; }
+.as-table { font-size:.88rem; }
+.as-table th { font-size:.72rem; text-transform:uppercase; color:#6c757d; white-space:nowrap; }
+.as-table td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.as-year-link { font-weight:700; font-size:1.05rem; text-decoration:none; }
+.badge-st-BROUILLON { background:#6c757d; } .badge-st-LISTE_PRETE { background:#0d6efd; }
+.badge-st-EN_COURS { background:#fd7e14; } .badge-st-CLOTUREE { background:#198754; }
+.as-dropzone { border:2px dashed #ced4da; border-radius:10px; padding:1rem; text-align:center; color:#6c757d; background:#f8f9fa; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4 as-page">
+  <div class="as-head">
+    <div>
+      <h2><i class="bi bi-recycle text-success me-2"></i>Campagnes d'assainissement des stocks</h2>
+      <small class="text-muted">Préparation des listes d'articles à déclasser, avis techniques, résultats et regroupement (emballages / lots).</small>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-5">
+      <div class="as-card h-100">
+        <h5><i class="bi bi-calendar-event me-1"></i>Choisir l'année de la campagne</h5>
+        <div class="input-group mb-2">
+          <select id="selAnnee" class="form-select"></select>
+          <button class="btn btn-primary" id="btnOpen"><i class="bi bi-box-arrow-in-right me-1"></i>Ouvrir / Créer</button>
+        </div>
+        <input type="text" id="newLibelle" class="form-control form-control-sm" placeholder="Libellé (optionnel) pour une nouvelle campagne">
+        <div class="form-text">Une campagne par année. Si l'année n'existe pas encore, elle est créée puis ouverte.</div>
+        <div id="openMsg" class="small mt-2"></div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="as-card h-100">
+        <h5><i class="bi bi-file-earmark-excel me-1"></i>Charger des résultats d'une campagne précédente (Excel)</h5>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-5"><input type="file" id="impFile" class="form-control form-control-sm" accept=".xlsx,.xlsm"></div>
+          <div class="col-md-2"><input type="number" id="impAnnee" class="form-control form-control-sm" placeholder="Année"></div>
+          <div class="col-md-3">
+            <select id="impOrigine" class="form-select form-select-sm">
+              <option value="">Origine : auto</option><option value="LOCALE">Locale</option><option value="ETRANGERE">Étrangère</option>
+            </select>
+          </div>
+          <div class="col-md-2 d-grid"><button class="btn btn-success btn-sm" id="btnImport"><i class="bi bi-upload me-1"></i>Importer</button></div>
+        </div>
+        <div class="form-text">Formats reconnus : <code>declasse_locale_2016.xlsx</code>, <code>declasse_Etranger_2016.xlsx</code>, <code>declasse_2018.xlsx</code>, <code>declasse_2022.xlsx</code>. L'année et l'origine sont déduites du nom du fichier / des feuilles. Un ré-import remplace l'import précédent du même fichier.</div>
+        <div id="impMsg" class="small mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-xl-8">
+      <div class="as-card">
+        <h5><i class="bi bi-list-check me-1"></i>Campagnes</h5>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle as-table mb-0">
+            <thead><tr>
+              <th>Année</th><th>Libellé</th><th>Statut</th><th class="text-end">Articles</th><th class="text-end">À examiner</th>
+              <th class="text-end">Déclassés</th><th class="text-end">Local</th><th class="text-end">Étranger</th>
+              <th class="text-end">Valeur déclassée (TND)</th><th></th></tr></thead>
+            <tbody id="tbCamp"><tr><td colspan="10" class="text-center text-muted py-4">Chargement…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-4">
+      <div class="as-card">
+        <h5><i class="bi bi-bar-chart me-1"></i>Évolution des déclassements</h5>
+        <canvas id="chEvol" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  var URL_LIST = "{% url 'assainissement:api_campagne_list' %}";
+  var URL_CREATE = "{% url 'assainissement:api_campagne_create' %}";
+  var URL_DELETE = "{% url 'assainissement:api_campagne_delete' %}";
+  var URL_IMPORT = "{% url 'assainissement:api_import_excel' %}";
+  var URL_DETAIL = "{% url 'assainissement:campagne_detail' 1234 %}".replace('1234', '__Y__');
+  var URL_EXPORT = "{% url 'assainissement:export_liste' 1234 %}".replace('1234', '__Y__');
+  var PROPOSED = {{ annees_proposees|safe }};
+  var chart = null, camps = [];
+
+  function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function nf(n, d) { return Number(n || 0).toLocaleString('fr-FR', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()}, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+
+  function fillSelect() {
+    var sel = document.getElementById('selAnnee');
+    var have = {}; camps.forEach(function (c) { have[c.annee] = 1; });
+    var years = {}; PROPOSED.forEach(function (y) { years[y] = 1; }); camps.forEach(function (c) { years[c.annee] = 1; });
+    var list = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
+    var cur = sel.value;
+    sel.innerHTML = list.map(function (y) {
+      return '<option value="' + y + '">' + y + (have[y] ? '  — campagne existante' : '  — nouvelle campagne') + '</option>';
+    }).join('');
+    if (cur) sel.value = cur; else if (camps.length) sel.value = camps[0].annee;
+  }
+
+  function render() {
+    var tb = document.getElementById('tbCamp');
+    if (!camps.length) { tb.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Aucune campagne. Créez-en une ou importez un fichier Excel.</td></tr>'; return; }
+    tb.innerHTML = camps.map(function (c) {
+      return '<tr><td><a class="as-year-link" href="' + URL_DETAIL.replace('__Y__', c.annee) + '">' + c.annee + '</a></td>' +
+        '<td>' + esc(c.libelle) + '</td>' +
+        '<td><span class="badge badge-st-' + c.statut + '">' + esc(c.statut_label) + '</span></td>' +
+        '<td class="num">' + nf(c.nb_lignes) + '</td><td class="num">' + nf(c.nb_a_examiner) + '</td>' +
+        '<td class="num fw-bold text-danger">' + nf(c.nb_declasses) + '</td>' +
+        '<td class="num">' + nf(c.nb_locale) + '</td><td class="num">' + nf(c.nb_etrangere) + '</td>' +
+        '<td class="num">' + nf(c.valeur_declassee, 0) + '</td>' +
+        '<td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="' + URL_DETAIL.replace('__Y__', c.annee) + '"><i class="bi bi-folder2-open"></i></a> ' +
+        '<a class="btn btn-sm btn-outline-success" title="Export Excel" href="' + URL_EXPORT.replace('__Y__', c.annee) + '"><i class="bi bi-file-earmark-excel"></i></a> ' +
+        '<button class="btn btn-sm btn-outline-danger" title="Supprimer" data-del="' + c.annee + '"><i class="bi bi-trash"></i></button></td></tr>';
+    }).join('');
+    tb.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var y = b.getAttribute('data-del');
+        var v = prompt('Supprimer la campagne ' + y + ' et TOUTES ses lignes ?\nSaisissez l\'année pour confirmer :');
+        if (v === null) return;
+        post(URL_DELETE, {annee: y, confirm: v}).then(function (j) { if (j.ok) load(); else alert(j.error || 'Erreur'); });
+      });
+    });
+  }
+
+  function drawChart() {
+    if (!window.Chart) return;
+    var data = camps.slice().reverse();
+    var ctx = document.getElementById('chEvol');
+    if (chart) chart.destroy();
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {labels: data.map(function (c) { return c.annee; }), datasets: [
+        {label: 'Local', data: data.map(function (c) { return c.nb_locale; }), backgroundColor: '#0d6efd'},
+        {label: 'Étranger', data: data.map(function (c) { return c.nb_etrangere; }), backgroundColor: '#fd7e14'}]},
+      options: {responsive: true, plugins: {legend: {position: 'bottom'}}, scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}
+    });
+  }
+
+  function load() {
+    fetch(URL_LIST, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      camps = j.campagnes || []; fillSelect(); render(); drawChart();
+    });
+  }
+
+  document.getElementById('btnOpen').addEventListener('click', function () {
+    var y = document.getElementById('selAnnee').value, msg = document.getElementById('openMsg');
+    var exists = camps.some(function (c) { return String(c.annee) === String(y); });
+    if (exists) { location.href = URL_DETAIL.replace('__Y__', y); return; }
+    msg.innerHTML = '<span class="text-muted">Création…</span>';
+    post(URL_CREATE, {annee: y, libelle: document.getElementById('newLibelle').value}).then(function (j) {
+      if (j.ok) location.href = URL_DETAIL.replace('__Y__', y);
+      else msg.innerHTML = '<span class="text-danger">' + esc(j.error || 'Erreur') + '</span>';
+    });
+  });
+
+  document.getElementById('btnImport').addEventListener('click', function () {
+    var f = document.getElementById('impFile').files[0], msg = document.getElementById('impMsg');
+    if (!f) { msg.innerHTML = '<span class="text-danger">Choisissez un fichier .xlsx</span>'; return; }
+    var fd = new FormData();
+    fd.append('file', f);
+    fd.append('annee', document.getElementById('impAnnee').value);
+    fd.append('origine', document.getElementById('impOrigine').value);
+    msg.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Import en cours…';
+    fetch(URL_IMPORT, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': csrf()}, body: fd})
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j.ok) {
+          msg.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Campagne ' + j.annee + ' : ' + nf(j.lignes) + ' lignes importées, ' + nf(j.colis_crees) + ' emballages/regroupements créés.</span>';
+          load();
+        } else msg.innerHTML = '<span class="text-danger">' + esc(j.error || 'Erreur') + '</span>';
+      }).catch(function (e) { msg.innerHTML = '<span class="text-danger">' + esc(e) + '</span>'; });
+  });
+
+  load();
+})();
+</script>
+{% endblock %}

@@ -249,3 +249,4 @@ INFO 2026-12-25 09:25:22,429 user_management Utilisateur '1760B' modifié par 'si
 INFO 2026-12-25 09:26:46,906 user_management Utilisateur '1760B' modifié par 'sitep' (mot de passe réinitialisé)
 INFO 2026-12-25 09:27:10,858 user_management Utilisateur '1760' modifié par 'sitep'
 INFO 2026-12-25 09:29:41,392 stock_ledger stock_evolution recalculé pour 243000102W
+INFO 2026-12-25 09:45:22,900 stock_ledger stock_evolution recalculé pour 243000312Z

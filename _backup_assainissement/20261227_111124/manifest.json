@@ -1,0 +1,27 @@
+{
+ "created": [
+  "apps/assainissement/__init__.py",
+  "apps/assainissement/admin.py",
+  "apps/assainissement/apps.py",
+  "apps/assainissement/management/__init__.py",
+  "apps/assainissement/management/commands/__init__.py",
+  "apps/assainissement/management/commands/import_declasse.py",
+  "apps/assainissement/management/commands/register_assainissement.py",
+  "apps/assainissement/migrations/0001_initial.py",
+  "apps/assainissement/migrations/__init__.py",
+  "apps/assainissement/models.py",
+  "apps/assainissement/services.py",
+  "apps/assainissement/templates/assainissement/campagne.html",
+  "apps/assainissement/templates/assainissement/index.html",
+  "apps/assainissement/urls.py",
+  "apps/assainissement/views.py"
+ ],
+ "modified": [
+  "petro_dashboard/settings.py",
+  "petro_dashboard/urls.py",
+  "core/page_catalog.py",
+  "apps/articles/templates/articles/articles.html",
+  "apps/articles/static/articles/js/articles-table.js"
+ ],
+ "date": "20261227_111124"
+}

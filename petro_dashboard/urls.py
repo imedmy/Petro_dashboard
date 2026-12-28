@@ -22,6 +22,7 @@ urlpatterns = [
     # ✅ تطبيق Dashboard الجديد
     path('dashboard/', include('apps.dashboard.urls', namespace='dashboard')),
     path('articles/', include('apps.articles.urls', namespace='articles')),  
+    path('assainissement/', include('apps.assainissement.urls', namespace='assainissement')),   # [ASSAIN]
     path('users/', include('apps.users.urls', namespace='users')),
     # تضمين التطبيقات
     path('core/', include('core.urls', namespace='core')),

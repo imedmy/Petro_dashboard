@@ -53,7 +53,7 @@ MODULES = [
     },
     {
         'code': 'articles', 'fr': 'Gestion des articles', 'ar': 'تسيير المواد', 'icon': 'bi-box-seam',
-        'shared': ['articles:*', 'core:api_search_articles_by_caracts'],
+        'shared': ['articles:*', 'assainissement:article_*', 'core:api_search_articles_by_caracts'],
         'pages': [
             {'code': 'articles_list', 'fr': 'Articles en stock', 'ar': 'المواد في المخزون', 'icon': 'bi-inbox',
              'route': 'articles:list', 'patterns': ['articles:list', 'articles:export_articles_excel'],
@@ -67,6 +67,10 @@ MODULES = [
             {'code': 'stats_globales', 'fr': 'Statistiques & Historiques', 'ar': 'الإحصائيات والسجلات',
              'icon': 'bi-bar-chart', 'route': 'articles:statistiques',
              'patterns': ['articles:statistiques', 'articles:api_stats_general*']},
+            {'code': 'assainissement', 'fr': "Assainissement des stocks", 'ar': 'تطهير المخزون', 'icon': 'bi-recycle',   # [ASSAIN]
+             'route': 'assainissement:index',
+             'patterns': ['assainissement:index', 'assainissement:campagne_*', 'assainissement:api_*',
+                          'assainissement:export_*']},
         ],
     },
     {

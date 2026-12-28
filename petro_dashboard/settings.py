@@ -67,6 +67,7 @@ INSTALLED_APPS = [
     'apps.parametrage',
     'apps.users',
     'apps.projets',
+    'apps.assainissement',   # [ASSAIN]
     
     # ✅ مكتبات خارجية
     'bootstrap5',
