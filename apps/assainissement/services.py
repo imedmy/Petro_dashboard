@@ -26,6 +26,10 @@ from .models import (
     ST_BROUILLON, ST_LISTE,
 )
 
+from .declasse_tools import (   # [ASSAIN-V2]
+    CODE_NATURE, key_codes, make_key, norm_classe, norm_classe_prefix, norm_nature, campaign_cutoffs,
+)
+
 logger = logging.getLogger(__name__)
 
 VAL_ART_PCT = {'1': Decimal('100'), '2': Decimal('75'), '3': Decimal('25'), '4': Decimal('0')}
@@ -83,12 +87,8 @@ def norm_lot(value):
 
 
 def norm_nature_stock(value):
-    s = _ascii(clean(value)).upper()
-    if s in ('EXPL', 'EXP'):
-        s = 'EXPLOITATION'
-    elif s in ('SECU', 'SEC'):
-        s = 'SECURITE'
-    return s[:40]
+    """[ASSAIN-V2] EXPL -> EXPLOITATION, SECU -> SECURITE, DECL -> DECLASSE …"""
+    return norm_nature(value)
 
 
 def norm_origine(value):
@@ -355,7 +355,7 @@ def import_workbook(source, filename=None, annee=None, origine=None, default_dec
             obs = clean(cell('obs'), 255)
             parsed.append(dict(
                 annee=row_annee, cod_art=cod, lib_art=clean(cell('lib_art'), 255), origine=ligne_origine,
-                classe_cout=clean(cell('classe_cout'), 10), service=clean(cell('service'), 40),
+                classe_cout=norm_classe(cell('classe_cout')), service=clean(cell('service'), 40),
                 emplacement=clean(cell('emplacement'), 30), nature_stock=norm_nature_stock(cell('nature_stock')),
                 pct_valeur=to_pct(cell('pct_valeur')), unite=clean(cell('unite'), 10), qte=qte, pump=pump,
                 valeur=valeur, date_dernier_mvt=to_date(cell('date_dernier_mvt')), avis_technique=avis,
@@ -387,6 +387,7 @@ def import_workbook(source, filename=None, annee=None, origine=None, default_dec
         for p in parsed:
             p = dict(p)
             p.pop('annee', None)
+            p.update(key_codes(p['nature_stock'], p['pct_valeur']))      # [ASSAIN-V2] clé ERP
             objs.append(Ligne(campagne=campagne, **p))
         Ligne.objects.bulk_create(objs, batch_size=500)
 
@@ -534,7 +535,7 @@ def _fetch_candidates(c):
     prefixes = [p.strip() for p in re.split(r'[,\s;]+', str(c['classes'] or '')) if p.strip()]
     if prefixes:
         where.append('(' + ' OR '.join(['a.CLASS_COUT LIKE %s'] * len(prefixes)) + ')')
-        params.extend(re.sub(r'[%_\[\]]', '', p) + '%' for p in prefixes)
+        params.extend(norm_classe_prefix(re.sub(r'[%_\[\]]', '', p)) + '%' for p in prefixes)   # [ASSAIN-V2] 231 -> 0231
     if str(c['nat_stock']).strip():
         where.append("s.NAT_STOCK = %s")
         params.append(str(c['nat_stock']).strip())
@@ -572,9 +573,11 @@ def prepare_liste(campagne, criteres, dry_run=True, user=None, fetcher=None):
     rows = (fetcher or _fetch_candidates)(c)
     labels = _nature_labels()
 
-    deja = set(Ligne.objects.filter(decision=DEC_DECLASSE).exclude(campagne=campagne)
-               .values_list('cod_art', flat=True).distinct())
-    existing = set(Ligne.objects.filter(campagne=campagne).values_list('cod_art', 'emplacement', 'nature_stock'))
+    # [ASSAIN-V2] identité d'un article = (code article, NAT_STOCK, VAL_ART)
+    deja = {make_key(*k) for k in Ligne.objects.filter(decision=DEC_DECLASSE).exclude(campagne=campagne)
+            .values_list('cod_art', 'nat_stock_code', 'val_art_code').distinct()}
+    existing = {make_key(*k) for k in Ligne.objects.filter(campagne=campagne)
+                .values_list('cod_art', 'nat_stock_code', 'val_art_code')}
 
     items, total_val, n_deja, n_exist = [], Decimal('0'), 0, 0
     by_class = {}
@@ -585,13 +588,14 @@ def prepare_liste(campagne, criteres, dry_run=True, user=None, fetcher=None):
         nat = norm_nature_stock(labels.get(str(r.get('NAT_STOCK')), r.get('NAT_STOCK')))
         cod = clean(r.get('COD_ART'), 50)
         empl = clean(r.get('EMPL'), 30)
+        natc, valc = clean(r.get('NAT_STOCK'), 5), clean(r.get('VAL_ART'), 2)     # [ASSAIN-V2]
         item = dict(
             cod_art=cod, lib_art=clean(r.get('LIB_ART'), 255), classe_cout=clean(r.get('CLASS_COUT'), 10),
-            emplacement=empl, nature_stock=nat, pct_valeur=VAL_ART_PCT.get(str(r.get('VAL_ART')).strip()),
+            emplacement=empl, nature_stock=nat, nat_stock_code=natc, val_art_code=valc, pct_valeur=VAL_ART_PCT.get(str(r.get('VAL_ART')).strip()),
             unite=clean(r.get('LIB_UM'), 10), qte=qte, pump=pump, valeur=valeur,
             date_dernier_mvt=to_date(r.get('DERNIER_MV')))
-        is_exist = (cod, empl, nat) in existing
-        is_deja = cod in deja
+        is_exist = make_key(cod, natc, valc) in existing
+        is_deja = make_key(cod, natc, valc) in deja
         n_exist += is_exist
         n_deja += is_deja
         total_val += valeur
@@ -608,7 +612,8 @@ def prepare_liste(campagne, criteres, dry_run=True, user=None, fetcher=None):
         'limite_atteinte': len(items) >= c['limit'],
         'apercu': [{
             'cod_art': i['cod_art'], 'lib_art': i['lib_art'], 'classe_cout': i['classe_cout'],
-            'emplacement': i['emplacement'], 'qte': float(i['qte']), 'valeur': float(i['valeur']),
+            'emplacement': i['emplacement'], 'nature_stock': i['nature_stock'],
+            'pct_valeur': float(i['pct_valeur']) if i['pct_valeur'] is not None else None, 'qte': float(i['qte']), 'valeur': float(i['valeur']),
             'date_dernier_mvt': i['date_dernier_mvt'].isoformat() if i['date_dernier_mvt'] else None,
             'deja_declasse': i['_deja'], 'deja_dans_campagne': i['_exist']} for i in items[:25]],
     }
@@ -691,12 +696,23 @@ def campagnes_resume():
 
 
 # =============================================================================
-# Intégration /articles/
+# Intégration /articles/   [ASSAIN-V2]  (clé = code article + nature du stock + % valeur)
 # =============================================================================
 def declasse_codes():
-    """{cod_art: dernière année de déclassement} – pour barrer les lignes de /articles/."""
+    """{cod_art: dernière année de déclassement} (conservé pour compatibilité)."""
     return {r['cod_art']: r['m'] for r in Ligne.objects.filter(decision=DEC_DECLASSE)
             .values('cod_art').annotate(m=Max('campagne__annee'))}
+
+
+def declasse_keys():
+    """{'COD|NAT|VAL': dernière année de déclassement} – pour barrer les lignes de /articles/."""
+    out = {}
+    for cod, nat, val, y in (Ligne.objects.filter(decision=DEC_DECLASSE)
+                             .values_list('cod_art', 'nat_stock_code', 'val_art_code', 'campagne__annee')):
+        k = '|'.join(make_key(cod, nat, val))
+        if y > out.get(k, 0):
+            out[k] = y
+    return out
 
 
 def _chain(colis):
@@ -709,31 +725,59 @@ def _chain(colis):
     return out
 
 
-def article_history(cod_art):
-    """Historique d'assainissement d'un article (toutes campagnes), du plus récent au plus ancien."""
+def article_history(cod_art, nat=None, val=None):
+    """
+    Historique d'assainissement d'un article (toutes campagnes), du plus récent au plus ancien.
+    `nat` / `val` (NAT_STOCK / VAL_ART de la ligne choisie) : les lignes de la MÊME clé sont marquées
+    `meme_cle` ; les autres lignes du même code article restent disponibles (autre nature / valorisation).
+    """
+    nat, val = (nat or '').strip(), (val or '').strip()
     qs = (Ligne.objects.filter(cod_art=cod_art).select_related('campagne', 'colis', 'colis__parent',
                                                                'colis__parent__parent')
           .order_by('-campagne__annee', 'id'))
-    rows = []
+    camp_info = {}
+
+    def info(c):
+        if c.id not in camp_info:
+            agg = Ligne.objects.filter(campagne=c).aggregate(n=Count('id'), v=Sum('valeur'))
+            camp_info[c.id] = {
+                'annee': c.annee, 'libelle': c.libelle, 'statut': c.statut, 'statut_label': c.get_statut_display(),
+                'date_debut': c.date_debut.isoformat() if c.date_debut else None,
+                'date_cloture': c.date_cloture.isoformat() if c.date_cloture else None,
+                'date_effet': c.date_effet_effective.isoformat(), 'date_effet_defaut': c.date_effet is None,
+                'nb_lignes': agg['n'], 'valeur_totale': _f(agg['v']),
+            }
+        return camp_info[c.id]
+
+    rows, effets = [], []
     for l in qs:
-        rows.append({
-            'annee': l.campagne.annee, 'campagne_statut': l.campagne.statut,
+        meme = ((not nat or l.nat_stock_code in ('', nat)) and (not val or l.val_art_code in ('', val)))
+        r = {
+            'annee': l.campagne.annee, 'campagne_statut': l.campagne.statut, 'campagne': info(l.campagne),
+            'meme_cle': meme,
             'decision': l.decision, 'decision_label': l.get_decision_display(),
             'avis_technique': l.avis_technique, 'origine': l.origine, 'origine_label': l.get_origine_display(),
             'classe_cout': l.classe_cout, 'service': l.service, 'emplacement': l.emplacement,
-            'nature_stock': l.nature_stock, 'pct_valeur': _f(l.pct_valeur) if l.pct_valeur is not None else None,
+            'nature_stock': l.nature_stock, 'nat_stock_code': l.nat_stock_code, 'val_art_code': l.val_art_code,
+            'pct_valeur': _f(l.pct_valeur) if l.pct_valeur is not None else None,
             'unite': l.unite, 'qte': _f(l.qte), 'pump': _f(l.pump), 'valeur': _f(l.valeur),
             'date_dernier_mvt': l.date_dernier_mvt.isoformat() if l.date_dernier_mvt else None,
             'emballage': l.emballage_code, 'type_colis': l.type_colis, 'regroupement': l.regroupement_code,
             'nature_regroupement': l.nature_regroupement, 'lot': l.lot, 'verif': l.verif,
-            'observation': l.observation, 'source': l.source_fichier,
+            'observation': l.observation, 'source': l.source_fichier, 'ligne_source': l.ligne_source,
             'localisation': _chain(l.colis) if l.colis_id else [],
-        })
-    declasse = [r for r in rows if r['decision'] == DEC_DECLASSE]
+        }
+        rows.append(r)
+        if meme and l.decision == DEC_DECLASSE:
+            effets.append(l.campagne.date_effet_effective)
+    declasse = [r for r in rows if r['decision'] == DEC_DECLASSE and r['meme_cle']]
+    depuis = (min(effets) + _dt.timedelta(days=1)).isoformat() if effets else None
     return {
-        'cod_art': cod_art, 'nb_campagnes': len({r['annee'] for r in rows}),
+        'cod_art': cod_art, 'cle': {'nat': nat, 'val': val},
+        'nb_campagnes': len({r['annee'] for r in rows if r['meme_cle']}),
         'declasse': bool(declasse),
         'premiere_annee': min((r['annee'] for r in declasse), default=None),
         'derniere_annee': max((r['annee'] for r in declasse), default=None),
+        'mouvements_depuis': depuis,
         'historique': rows,
     }

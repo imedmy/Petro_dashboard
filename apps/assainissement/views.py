@@ -4,6 +4,7 @@ import datetime as _dt
 import io
 import json
 import logging
+from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -13,7 +14,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from . import services
+from . import declasse_tools, services
 from .models import (
     Campagne, Colis, DECISION_CHOICES, Ligne, ORIGINE_CHOICES, STATUT_CHOICES,
     DEC_CONSERVE, DEC_DECLASSE, ST_CLOTUREE,
@@ -25,7 +26,7 @@ SORT_FIELDS = {
     'cod_art': 'cod_art', 'lib_art': 'lib_art', 'origine': 'origine', 'classe_cout': 'classe_cout',
     'emplacement': 'emplacement', 'qte': 'qte', 'valeur': 'valeur', 'decision': 'decision',
     'date_dernier_mvt': 'date_dernier_mvt', 'emballage': 'emballage_code', 'regroupement': 'regroupement_code',
-    'lot': 'lot', 'service': 'service',
+    'lot': 'lot', 'service': 'service', 'nature_stock': 'nature_stock', 'pct_valeur': 'pct_valeur',
 }
 EDITABLE_TEXT = {
     'lot': 80, 'observation': 255, 'emballage_code': 40, 'type_colis': 40, 'regroupement_code': 40,
@@ -65,7 +66,16 @@ def _filtered(campagne, p):
             qs = qs.filter(**{f: v})
     cls = (p.get('classe') or '').strip()
     if cls:
-        qs = qs.filter(classe_cout__startswith=cls)
+        qs = qs.filter(classe_cout__startswith=declasse_tools.norm_classe_prefix(cls) or cls)   # [ASSAIN-V2] 231 -> 0231
+    nat = (p.get('nature') or '').strip()
+    if nat:
+        qs = qs.filter(nature_stock=nat)
+    pct = str(p.get('pct') if p.get('pct') is not None else '').strip()
+    if pct != '':
+        try:
+            qs = qs.filter(pct_valeur=Decimal(pct))
+        except InvalidOperation:
+            pass
     emb = (p.get('emballage') or '').strip()
     if emb:
         qs = qs.filter(Q(emballage_code__iexact=emb) | Q(regroupement_code__iexact=emb))
@@ -79,6 +89,7 @@ def _ligne_json(l):
         'id': l.id, 'cod_art': l.cod_art, 'lib_art': l.lib_art, 'origine': l.origine,
         'origine_label': l.get_origine_display(), 'classe_cout': l.classe_cout, 'service': l.service,
         'emplacement': l.emplacement, 'nature_stock': l.nature_stock,
+        'nat_stock_code': l.nat_stock_code, 'val_art_code': l.val_art_code,
         'pct_valeur': float(l.pct_valeur) if l.pct_valeur is not None else None, 'unite': l.unite,
         'qte': float(l.qte), 'pump': float(l.pump), 'valeur': float(l.valeur),
         'date_dernier_mvt': l.date_dernier_mvt.isoformat() if l.date_dernier_mvt else None,
@@ -112,7 +123,10 @@ def campagne_detail(request, annee):
                 .distinct().order_by('lot'))
     services_ = list(Ligne.objects.filter(campagne=campagne).exclude(service='').values_list('service', flat=True)
                      .distinct().order_by('service'))
+    natures = list(Ligne.objects.filter(campagne=campagne).exclude(nature_stock='').values_list('nature_stock', flat=True)
+                   .distinct().order_by('nature_stock'))
     return render(request, 'assainissement/campagne.html', {
+        'natures': natures,
         'campagne': campagne, 'lots': lots, 'services': services_,
         'statuts': STATUT_CHOICES, 'decisions': DECISION_CHOICES, 'origines': ORIGINE_CHOICES,
     })
@@ -154,6 +168,15 @@ def api_campagne_update(request):
         c.libelle = (d.get('libelle') or '')[:200]
     if 'observation' in d:
         c.observation = d.get('observation') or ''
+    if 'date_effet' in d:                                   # [ASSAIN-V2]
+        raw = str(d.get('date_effet') or '').strip()
+        if raw:
+            try:
+                c.date_effet = _dt.datetime.strptime(raw[:10], '%Y-%m-%d').date()
+            except ValueError:
+                return JsonResponse({'ok': False, 'error': 'Date invalide (AAAA-MM-JJ).'}, status=400)
+        else:
+            c.date_effet = None
     statut = d.get('statut')
     if statut:
         if statut not in dict(STATUT_CHOICES):
@@ -161,6 +184,7 @@ def api_campagne_update(request):
         c.statut = statut
         c.date_cloture = _dt.date.today() if statut == ST_CLOTUREE else None
     c.save()
+    declasse_tools.invalidate_cutoffs()
     return JsonResponse({'ok': True, 'statut': c.statut})
 
 
@@ -338,7 +362,8 @@ def export_liste(request, annee):
     ws.title = 'Campagne %s' % c.annee
     heads = [('N°', None), ('Code article', 'cod_art'), ('Libellé', 'lib_art'), ('Origine', 'origine_label'),
              ('Classe coût', 'classe_cout'), ('Service', 'service'), ('Emplacement', 'emplacement'),
-             ('Nature stock', 'nature_stock'), ('% Valeur', 'pct_valeur'), ('Unité', 'unite'),
+             ('Nature stock', 'nature_stock'), ('Code NAT_STOCK', 'nat_stock_code'), ('% Valeur', 'pct_valeur'),
+             ('Code VAL_ART', 'val_art_code'), ('Unité', 'unite'),
              ('Quantité', 'qte'), ('PUMP', 'pump'), ('Valeur', 'valeur'), ('Dernier mvt', 'date_dernier_mvt'),
              ('Avis technique', 'avis_technique'), ('Décision', 'decision_label'), ('Emballage', 'emballage'),
              ('Type colis', 'type_colis'), ('N° regroupement', 'regroupement'),
@@ -351,7 +376,7 @@ def export_liste(request, annee):
     for n, l in enumerate(qs.iterator(chunk_size=1000), start=1):
         j = _ligne_json(l)
         ws.append([n] + [j.get(k) for _, k in heads[1:]])
-    widths = [6, 14, 48, 11, 9, 14, 12, 14, 9, 7, 10, 11, 12, 12, 9, 12, 11, 11, 14, 14, 20, 30]
+    widths = [6, 14, 48, 11, 9, 14, 12, 14, 9, 9, 9, 7, 10, 11, 12, 12, 9, 12, 11, 11, 14, 14, 20, 30]
     for i, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = 'C2'
@@ -370,10 +395,10 @@ def export_liste(request, annee):
 @login_required
 @require_GET
 def article_codes(request):
-    return JsonResponse({'codes': services.declasse_codes()})
+    return JsonResponse({'codes': services.declasse_codes(), 'keys': services.declasse_keys()})
 
 
 @login_required
 @require_GET
 def article_declasse(request, cod_art):
-    return JsonResponse(services.article_history(cod_art.strip()))
+    return JsonResponse(services.article_history(cod_art.strip(), request.GET.get('nat'), request.GET.get('val')))

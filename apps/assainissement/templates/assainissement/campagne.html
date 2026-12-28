@@ -43,6 +43,12 @@ tr.sel-row > td { background:#eef4ff !important; }
       <h2><i class="bi bi-recycle text-success me-2"></i>Campagne d'assainissement {{ campagne.annee }}
         <span id="stBadge" class="badge badge-st-{{ campagne.statut }} fs-6 align-middle">{{ campagne.get_statut_display }}</span></h2>
       <small class="text-muted">{{ campagne.libelle }}</small>
+      <div class="mt-1 small d-flex flex-wrap align-items-center gap-2">
+        <span class="text-muted"><i class="bi bi-calendar-event me-1"></i>Date d'effet de la campagne <span title="Dans /articles/statistiques/, pour les classes 0290…0299 seuls les mouvements postérieurs à cette date sont repris">(mouvements pris en compte après)</span> :</span>
+        <input type="date" id="inDateEffet" class="form-control form-control-sm" style="width:auto" value="{{ campagne.date_effet|date:'Y-m-d' }}">
+        <button class="btn btn-sm btn-outline-secondary" id="btnDateEffet" type="button">Enregistrer</button>
+        <span class="text-muted" id="dateEffetInfo">{% if not campagne.date_effet %}par défaut : 31/12/{{ campagne.annee }}{% endif %}</span>
+      </div>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       <select id="selStatut" class="form-select form-select-sm" style="width:auto">
@@ -82,7 +88,7 @@ tr.sel-row > td { background:#eef4ff !important; }
         <div class="row g-2 as-filters">
           <div class="col-md-2"><label class="form-label">Sans mouvement depuis (années)</label><input type="number" min="0" id="cAnnees" class="form-control form-control-sm" value="5"></div>
           <div class="col-md-2"><label class="form-label">Qté surstock &gt;</label><input type="number" min="0" step="any" id="cQte" class="form-control form-control-sm" value="0"></div>
-          <div class="col-md-3"><label class="form-label">Classes coût (préfixes, virgule)</label><input type="text" id="cClasses" class="form-control form-control-sm" placeholder="ex : 231,232,25"></div>
+          <div class="col-md-3"><label class="form-label">Classes coût (préfixes, virgule)</label><input type="text" id="cClasses" class="form-control form-control-sm" placeholder="ex : 0231,0232,025 (231 = 0231)"></div>
           <div class="col-md-2"><label class="form-label">Nature stock (code)</label><input type="text" id="cNat" class="form-control form-control-sm" placeholder="1 = Exploitation"></div>
           <div class="col-md-2"><label class="form-label">Origine à affecter</label>
             <select id="cOrigine" class="form-select form-select-sm"><option value="INCONNUE">Non définie</option><option value="LOCALE">Locale</option><option value="ETRANGERE">Étrangère</option></select></div>
@@ -107,8 +113,10 @@ tr.sel-row > td { background:#eef4ff !important; }
           <div class="col-md-2"><label class="form-label">Décision</label><select id="fDecision" class="form-select form-select-sm"><option value="">Toutes</option>{% for v, l in decisions %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
           <div class="col-md-2"><label class="form-label">Lot</label><select id="fLot" class="form-select form-select-sm"><option value="">Tous</option>{% for l in lots %}<option>{{ l }}</option>{% endfor %}</select></div>
           <div class="col-md-1"><label class="form-label">Service</label><select id="fService" class="form-select form-select-sm"><option value="">Tous</option>{% for s in services %}<option>{{ s }}</option>{% endfor %}</select></div>
-          <div class="col-md-1"><label class="form-label">Classe</label><input id="fClasse" class="form-control form-control-sm" placeholder="231"></div>
+          <div class="col-md-1"><label class="form-label">Classe</label><input id="fClasse" class="form-control form-control-sm" placeholder="0231" title="4 chiffres ou préfixe (231 = 0231)"></div>
           <div class="col-md-1"><label class="form-label">Emball.</label><input id="fEmb" class="form-control form-control-sm" placeholder="A018L"></div>
+          <div class="col-md-2"><label class="form-label">Nature stock</label><select id="fNature" class="form-select form-select-sm"><option value="">Toutes</option>{% for n in natures %}<option>{{ n }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><label class="form-label">% Valeur</label><select id="fPct" class="form-select form-select-sm"><option value="">Tous</option><option value="100">100 %</option><option value="75">75 %</option><option value="25">25 %</option><option value="0">0 %</option></select></div>
           <div class="col-12 d-flex align-items-center gap-3">
             <div class="form-check"><input class="form-check-input" type="checkbox" id="fSansEmb"><label class="form-check-label small" for="fSansEmb">Sans emballage</label></div>
             <button class="btn btn-sm btn-primary" id="btnFilter"><i class="bi bi-search me-1"></i>Filtrer</button>
@@ -146,11 +154,12 @@ tr.sel-row > td { background:#eef4ff !important; }
             <th style="width:30px"><input type="checkbox" id="chkAll"></th>
             <th class="sortable" data-s="cod_art">Code</th><th class="sortable" data-s="lib_art">Libellé</th>
             <th class="sortable" data-s="origine">Origine</th><th class="sortable" data-s="classe_cout">Cls</th>
+            <th class="sortable" data-s="nature_stock">Nature</th><th class="sortable text-end" data-s="pct_valeur">% Val.</th>
             <th class="sortable" data-s="emplacement">Empl.</th><th class="sortable text-end" data-s="qte">Qté</th>
             <th class="sortable text-end" data-s="valeur">Valeur</th><th class="sortable" data-s="date_dernier_mvt">Dern. mvt</th>
             <th class="sortable" data-s="decision">Décision</th><th class="sortable" data-s="emballage">Emballage → Regroup.</th>
             <th class="sortable" data-s="lot">Lot</th><th>Obs.</th></tr></thead>
-          <tbody id="tbLignes"><tr><td colspan="13" class="text-center text-muted py-4">—</td></tr></tbody>
+          <tbody id="tbLignes"><tr><td colspan="15" class="text-center text-muted py-4">—</td></tr></tbody>
         </table>
       </div>
       <div class="d-flex justify-content-between align-items-center mt-2">
@@ -275,9 +284,9 @@ tr.sel-row > td { background:#eef4ff !important; }
     if (j.limite_atteinte) h += '<div class="alert alert-warning py-1 small">La limite est atteinte : augmentez « Max » ou affinez les critères.</div>';
     if (j.cree !== undefined && j.cree > 0) h += '<div class="alert alert-success py-1"><i class="bi bi-check-circle me-1"></i>' + nf(j.cree) + ' lignes ajoutées à la campagne.</div>';
     h += '<div class="small mb-2">Par classe : ' + j.par_classe.map(function (c) { return '<span class="badge bg-light text-dark border me-1">' + esc(c[0]) + ' : ' + c[1] + '</span>'; }).join('') + '</div>';
-    h += '<div class="as-wrap"><table class="table table-sm as-table mb-0"><thead><tr><th>Code</th><th>Libellé</th><th>Cls</th><th>Empl.</th><th class="text-end">Qté</th><th class="text-end">Valeur</th><th>Dern. mvt</th><th></th></tr></thead><tbody>' +
+    h += '<div class="as-wrap"><table class="table table-sm as-table mb-0"><thead><tr><th>Code</th><th>Libellé</th><th>Cls</th><th>Nature</th><th>% Val.</th><th>Empl.</th><th class="text-end">Qté</th><th class="text-end">Valeur</th><th>Dern. mvt</th><th></th></tr></thead><tbody>' +
       j.apercu.map(function (r) {
-        return '<tr><td><code>' + esc(r.cod_art) + '</code></td><td class="lib">' + esc(r.lib_art) + '</td><td>' + esc(r.classe_cout) + '</td><td>' + esc(r.emplacement) + '</td><td class="num">' + nf(r.qte, 2) + '</td><td class="num">' + nf(r.valeur, 2) + '</td><td>' + fdate(r.date_dernier_mvt) + '</td><td>' +
+        return '<tr><td><code>' + esc(r.cod_art) + '</code></td><td class="lib">' + esc(r.lib_art) + '</td><td>' + esc(r.classe_cout) + '</td><td>' + esc(r.nature_stock) + '</td><td class="num">' + (r.pct_valeur === null || r.pct_valeur === undefined ? '' : nf(r.pct_valeur, 0) + ' %') + '</td><td>' + esc(r.emplacement) + '</td><td class="num">' + nf(r.qte, 2) + '</td><td class="num">' + nf(r.valeur, 2) + '</td><td>' + fdate(r.date_dernier_mvt) + '</td><td>' +
           (r.deja_declasse ? '<span class="badge bg-danger">déjà déclassé</span> ' : '') + (r.deja_dans_campagne ? '<span class="badge bg-secondary">déjà listé</span>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     if (j.total > j.apercu.length) h += '<div class="small text-muted mt-1">Aperçu des ' + j.apercu.length + ' premières lignes sur ' + nf(j.total) + '.</div>';
@@ -297,6 +306,7 @@ tr.sel-row > td { background:#eef4ff !important; }
   function filters() {
     return {q: $('fQ').value, origine: $('fOrigine').value, decision: $('fDecision').value, lot: $('fLot').value,
       service: $('fService').value, classe: $('fClasse').value, emballage: $('fEmb').value,
+      nature: $('fNature').value, pct: $('fPct').value,
       sans_emballage: $('fSansEmb').checked ? '1' : ''};
   }
   function qs(obj) { return Object.keys(obj).filter(function (k) { return obj[k] !== '' && obj[k] != null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]); }).join('&'); }
@@ -308,13 +318,16 @@ tr.sel-row > td { background:#eef4ff !important; }
     getJ(U.lignes + '?' + qs(p)).then(function (j) {
       state.total = j.total; state.pages = j.pages; state.page = j.page;
       var tb = $('tbLignes');
-      if (!j.rows.length) tb.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">Aucun article.</td></tr>';
+      if (!j.rows.length) tb.innerHTML = '<tr><td colspan="15" class="text-center text-muted py-4">Aucun article.</td></tr>';
       else tb.innerHTML = j.rows.map(function (r) {
         var emb = r.emballage ? esc(r.emballage) + (r.type_colis ? ' <small class="text-muted">(' + esc(r.type_colis) + ')</small>' : '') : '';
         if (r.regroupement && r.regroupement !== r.emballage) emb += ' → <strong>' + esc(r.regroupement) + '</strong>' + (r.nature_regroupement ? ' <small class="text-muted">(' + esc(r.nature_regroupement) + ')</small>' : '');
         return '<tr data-id="' + r.id + '" class="' + (state.selected[r.id] ? 'sel-row' : '') + '"><td><input type="checkbox" class="rowchk" ' + (state.selected[r.id] || state.selectAll ? 'checked' : '') + '></td>' +
           '<td><code>' + esc(r.cod_art) + '</code></td><td class="lib" title="' + esc(r.lib_art) + '">' + esc(r.lib_art) + '</td>' +
-          '<td>' + esc(r.origine_label) + '</td><td>' + esc(r.classe_cout) + '</td><td>' + esc(r.emplacement) + '</td>' +
+          '<td>' + esc(r.origine_label) + '</td><td>' + esc(r.classe_cout) + '</td>' +
+          '<td title="NAT_STOCK ' + esc(r.nat_stock_code || '?') + '">' + esc(r.nature_stock) + (r.nat_stock_code ? ' <small class="text-muted">(' + esc(r.nat_stock_code) + ')</small>' : '') + '</td>' +
+          '<td class="num" title="VAL_ART ' + esc(r.val_art_code || '?') + '">' + (r.pct_valeur === null || r.pct_valeur === undefined ? '' : nf(r.pct_valeur, 0) + ' %') + '</td>' +
+          '<td>' + esc(r.emplacement) + '</td>' +
           '<td class="num">' + nf(r.qte, 2) + ' <small class="text-muted">' + esc(r.unite) + '</small></td><td class="num">' + nf(r.valeur, 2) + '</td>' +
           '<td>' + fdate(r.date_dernier_mvt) + '</td><td><span class="badge dec-' + r.decision + '">' + esc(r.decision_label) + '</span></td>' +
           '<td>' + emb + '</td><td>' + esc(r.lot) + '</td><td class="lib" title="' + esc(r.observation) + '">' + esc(r.observation) + '</td></tr>';
@@ -356,7 +369,7 @@ tr.sel-row > td { background:#eef4ff !important; }
   $('btnFilter').addEventListener('click', function () { state.page = 1; clearSel(); loadList(); });
   $('fQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnFilter').click(); });
   $('btnReset').addEventListener('click', function () {
-    ['fQ', 'fOrigine', 'fDecision', 'fLot', 'fService', 'fClasse', 'fEmb'].forEach(function (i) { $(i).value = ''; });
+    ['fQ', 'fOrigine', 'fDecision', 'fLot', 'fService', 'fClasse', 'fEmb', 'fNature', 'fPct'].forEach(function (i) { $(i).value = ''; });
     $('fSansEmb').checked = false; $('btnFilter').click();
   });
   $('pgPrev').addEventListener('click', function () { if (state.page > 1) { state.page--; loadList(); } });
@@ -409,6 +422,11 @@ tr.sel-row > td { background:#eef4ff !important; }
   });
 
   /* ---------- Statut / Import ---------- */
+  $('btnDateEffet').addEventListener('click', function () {
+    post(U.camp, {annee: ANNEE, date_effet: $('inDateEffet').value}).then(function (j) {
+      $('dateEffetInfo').innerHTML = j.ok ? '<span class="text-success"><i class="bi bi-check-circle me-1"></i>enregistrée</span>' : '<span class="text-danger">' + esc(j.error || 'Erreur') + '</span>';
+    });
+  });
   $('btnStatut').addEventListener('click', function () {
     post(U.camp, {annee: ANNEE, statut: $('selStatut').value}).then(function (j) { if (j.ok) location.reload(); else alert(j.error || 'Erreur'); });
   });

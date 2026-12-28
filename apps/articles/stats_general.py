@@ -275,8 +275,19 @@ def _move_where(tab, f, alias='e'):
         conds.append("%s.val_art = %%s" % alias)
         params.append(f.val_art)
     if f.classe_cout:
-        conds.append("%s.class_cout = %%s" % alias)
-        params.append(f.classe_cout)
+        # [ASSAIN-V2] classes 0290…0299 : mouvements (par code article) postérieurs à la date de la campagne
+        try:
+            from .declasse_stats import class_condition as _decl_cond
+            _dc = _decl_cond(alias, f.classe_cout)
+        except Exception as _e:        # ne jamais casser la page
+            logger.warning("stats déclassés: %s", _e)
+            _dc = None
+        if _dc:
+            conds.append(_dc[0])
+            params.extend(_dc[1])
+        else:
+            conds.append("%s.class_cout = %%s" % alias)
+            params.append(f.classe_cout)
     if f.centre_cout:
         if has_column(table, 'centr_cout'):
             conds.append("%s.centr_cout = %%s" % alias)
@@ -655,6 +666,14 @@ def get_tab_data(tab, f, page=1, length=25, sort=None, direction='desc'):
                      'cached': agg.get('_cached', False)})
     else:
         raise ValueError("Onglet invalide")
+    if f.classe_cout:        # [ASSAIN-V2]
+        try:
+            from .declasse_stats import info as _decl_info
+            _di = _decl_info(f.classe_cout)
+            if _di:
+                resp['declasse'] = _di
+        except Exception as _e:
+            logger.warning("stats déclassés (info): %s", _e)
     resp['pages'] = max(1, -(-int(resp.get('total') or 0) // length))
     resp['elapsed_ms'] = int((time.time() - t0) * 1000)
     return resp

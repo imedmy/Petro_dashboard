@@ -1,0 +1,19 @@
+{
+ "created": [
+  "apps/assainissement/declasse_tools.py",
+  "apps/assainissement/management/commands/fix_declasse_data.py",
+  "apps/assainissement/migrations/0002_cle_article_date_effet.py",
+  "apps/articles/static/articles/js/declasse-assain.js",
+  "apps/articles/declasse_stats.py"
+ ],
+ "modified": [
+  "apps/assainissement/models.py",
+  "apps/assainissement/services.py",
+  "apps/assainissement/templates/assainissement/campagne.html",
+  "apps/assainissement/views.py",
+  "apps/articles/templates/articles/articles.html",
+  "apps/articles/stats_general.py",
+  "apps/articles/templates/articles/statistiques.html"
+ ],
+ "date": "20261228_105243"
+}

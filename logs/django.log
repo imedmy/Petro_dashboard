@@ -253,3 +253,4 @@ INFO 2026-12-25 09:45:22,900 stock_ledger stock_evolution recalculé pour 2430003
 INFO 2026-12-27 11:33:07,835 stock_ledger stock_evolution recalculé pour 243000102W
 INFO 2026-12-27 11:42:34,529 user_management Utilisateur '1914' créé par 'sitep'
 INFO 2026-12-27 11:42:56,861 user_management Utilisateur '1914' modifié par 'sitep' (mot de passe réinitialisé)
+INFO 2026-12-28 11:20:26,336 stock_ledger stock_evolution recalculé pour 322540811N

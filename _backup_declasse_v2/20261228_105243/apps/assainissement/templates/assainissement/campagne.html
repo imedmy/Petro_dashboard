@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Assainissement {{ campagne.annee }} - Pétro Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+.as-page .as-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem; }
+.as-page .as-head h2 { margin:0; font-size:1.5rem; }
+.as-card { background:#fff; border:1px solid #e9ecef; border-radius:12px; padding:1rem 1.25rem; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+.as-card h5 { font-size:1rem; margin-bottom:.75rem; }
+.as-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:.75rem; margin-bottom:1rem; }
+.as-kpi { background:#fff; border:1px solid #e9ecef; border-left:4px solid var(--c,#0d6efd); border-radius:10px; padding:.55rem .9rem; }
+.as-kpi .lbl { font-size:.7rem; text-transform:uppercase; color:#6c757d; font-weight:600; }
+.as-kpi .val { font-size:1.3rem; font-weight:700; }
+.as-tabs .nav-link { color:#495057; }
+.as-tabs .nav-link.active { background:#198754; color:#fff; }
+.as-table { font-size:.82rem; }
+.as-table th { font-size:.7rem; text-transform:uppercase; color:#495057; white-space:nowrap; position:sticky; top:0; background:#f8f9fa; z-index:2; }
+.as-table th.sortable { cursor:pointer; user-select:none; }
+.as-table th.sortable:hover { background:#e9ecef; }
+.as-table td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.as-table td.lib { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.as-wrap { max-height:560px; overflow:auto; border:1px solid #e9ecef; border-radius:10px; background:#fff; }
+.dec-DECLASSE { background:#dc3545; } .dec-A_EXAMINER { background:#fd7e14; } .dec-CONSERVE { background:#198754; }
+.as-filters .form-label { font-size:.7rem; text-transform:uppercase; color:#6c757d; font-weight:600; margin-bottom:.15rem; }
+.as-bulk { background:#fff8e1; border:1px solid #ffe08a; border-radius:10px; padding:.6rem .8rem; margin-bottom:.6rem; }
+.badge-st-BROUILLON { background:#6c757d; } .badge-st-LISTE_PRETE { background:#0d6efd; }
+.badge-st-EN_COURS { background:#fd7e14; } .badge-st-CLOTUREE { background:#198754; }
+tr.sel-row > td { background:#eef4ff !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4 as-page">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb mb-2">
+    <li class="breadcrumb-item"><a href="{% url 'assainissement:index' %}">Assainissement</a></li>
+    <li class="breadcrumb-item active">Campagne {{ campagne.annee }}</li>
+  </ol></nav>
+
+  <div class="as-head">
+    <div>
+      <h2><i class="bi bi-recycle text-success me-2"></i>Campagne d'assainissement {{ campagne.annee }}
+        <span id="stBadge" class="badge badge-st-{{ campagne.statut }} fs-6 align-middle">{{ campagne.get_statut_display }}</span></h2>
+      <small class="text-muted">{{ campagne.libelle }}</small>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <select id="selStatut" class="form-select form-select-sm" style="width:auto">
+        {% for v, l in statuts %}<option value="{{ v }}" {% if v == campagne.statut %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm btn-outline-primary" id="btnStatut"><i class="bi bi-check2 me-1"></i>Changer le statut</button>
+      <a class="btn btn-sm btn-success" id="btnExport" href="{% url 'assainissement:export_liste' campagne.annee %}"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</a>
+    </div>
+  </div>
+
+  <div class="as-kpis" id="kpis"></div>
+
+  <ul class="nav nav-pills as-tabs mb-3 flex-wrap" id="asTabs">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabSynth" type="button"><i class="bi bi-pie-chart me-1"></i>Synthèse</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPrep" type="button"><i class="bi bi-funnel me-1"></i>Préparer la liste</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabListe" type="button" id="tabListeBtn"><i class="bi bi-table me-1"></i>Liste &amp; résultats</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabColis" type="button" id="tabColisBtn"><i class="bi bi-box-seam me-1"></i>Emballages &amp; regroupements</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabImport" type="button"><i class="bi bi-upload me-1"></i>Import Excel</button></li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- ============ Synthèse ============ -->
+    <div class="tab-pane fade show active" id="tabSynth">
+      <div class="row g-3">
+        <div class="col-md-4"><div class="as-card"><h5>Par décision</h5><canvas id="chDec" height="200"></canvas></div></div>
+        <div class="col-md-4"><div class="as-card"><h5>Par origine</h5><canvas id="chOri" height="200"></canvas></div></div>
+        <div class="col-md-4"><div class="as-card"><h5>Par classe de coût</h5><canvas id="chCls" height="200"></canvas></div></div>
+        <div class="col-md-6"><div class="as-card"><h5>Par service</h5><div id="tbSrv"></div></div></div>
+        <div class="col-md-6"><div class="as-card"><h5>Par lot</h5><div id="tbLot"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ============ Préparation ============ -->
+    <div class="tab-pane fade" id="tabPrep">
+      <div class="as-card mb-3">
+        <h5><i class="bi bi-funnel me-1"></i>Critères de sélection des articles candidats (lecture de l'ERP)</h5>
+        <div class="row g-2 as-filters">
+          <div class="col-md-2"><label class="form-label">Sans mouvement depuis (années)</label><input type="number" min="0" id="cAnnees" class="form-control form-control-sm" value="5"></div>
+          <div class="col-md-2"><label class="form-label">Qté surstock &gt;</label><input type="number" min="0" step="any" id="cQte" class="form-control form-control-sm" value="0"></div>
+          <div class="col-md-3"><label class="form-label">Classes coût (préfixes, virgule)</label><input type="text" id="cClasses" class="form-control form-control-sm" placeholder="ex : 231,232,25"></div>
+          <div class="col-md-2"><label class="form-label">Nature stock (code)</label><input type="text" id="cNat" class="form-control form-control-sm" placeholder="1 = Exploitation"></div>
+          <div class="col-md-2"><label class="form-label">Origine à affecter</label>
+            <select id="cOrigine" class="form-select form-select-sm"><option value="INCONNUE">Non définie</option><option value="LOCALE">Locale</option><option value="ETRANGERE">Étrangère</option></select></div>
+          <div class="col-md-1"><label class="form-label">Max</label><input type="number" min="1" id="cLimit" class="form-control form-control-sm" value="5000"></div>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="c029" checked><label class="form-check-label small" for="c029">Exclure les articles déjà en classe 029 (déjà déclassés)</label></div></div>
+        </div>
+        <div class="mt-3 d-flex gap-2 flex-wrap">
+          <button class="btn btn-outline-primary btn-sm" id="btnPreview"><i class="bi bi-search me-1"></i>Aperçu</button>
+          <button class="btn btn-primary btn-sm" id="btnGenerate" disabled><i class="bi bi-plus-circle me-1"></i>Générer la liste dans la campagne</button>
+        </div>
+        <div class="form-text">Les lignes créées ont la décision « À examiner » ; vous leur affectez ensuite l'avis technique (Déclassé / Conservé), l'emballage, le regroupement et le lot dans l'onglet « Liste &amp; résultats ». Les articles déjà présents dans la campagne ne sont pas dupliqués.</div>
+      </div>
+      <div id="prepResult"></div>
+    </div>
+
+    <!-- ============ Liste ============ -->
+    <div class="tab-pane fade" id="tabListe">
+      <div class="as-card mb-2">
+        <div class="row g-2 as-filters">
+          <div class="col-md-3"><label class="form-label">Recherche</label><input id="fQ" class="form-control form-control-sm" placeholder="code, libellé, emplacement, emballage…"></div>
+          <div class="col-md-2"><label class="form-label">Origine</label><select id="fOrigine" class="form-select form-select-sm"><option value="">Toutes</option>{% for v, l in origines %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><label class="form-label">Décision</label><select id="fDecision" class="form-select form-select-sm"><option value="">Toutes</option>{% for v, l in decisions %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><label class="form-label">Lot</label><select id="fLot" class="form-select form-select-sm"><option value="">Tous</option>{% for l in lots %}<option>{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-1"><label class="form-label">Service</label><select id="fService" class="form-select form-select-sm"><option value="">Tous</option>{% for s in services %}<option>{{ s }}</option>{% endfor %}</select></div>
+          <div class="col-md-1"><label class="form-label">Classe</label><input id="fClasse" class="form-control form-control-sm" placeholder="231"></div>
+          <div class="col-md-1"><label class="form-label">Emball.</label><input id="fEmb" class="form-control form-control-sm" placeholder="A018L"></div>
+          <div class="col-12 d-flex align-items-center gap-3">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="fSansEmb"><label class="form-check-label small" for="fSansEmb">Sans emballage</label></div>
+            <button class="btn btn-sm btn-primary" id="btnFilter"><i class="bi bi-search me-1"></i>Filtrer</button>
+            <button class="btn btn-sm btn-outline-secondary" id="btnReset">Réinitialiser</button>
+            <span class="ms-auto small text-muted" id="listInfo"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="as-bulk d-none" id="bulkBar">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <strong id="selCount">0</strong> sélectionnée(s)
+          <a href="#" id="selAllFiltered" class="small d-none">Sélectionner les <span id="selAllN"></span> résultats filtrés</a>
+          <a href="#" id="selClear" class="small">Désélectionner</a>
+        </div>
+        <div class="row g-2 as-filters">
+          <div class="col-md-2"><label class="form-label">Décision</label><select id="bDecision" class="form-select form-select-sm"><option value="">—</option>{% for v, l in decisions %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><label class="form-label">Origine</label><select id="bOrigine" class="form-select form-select-sm"><option value="">—</option>{% for v, l in origines %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div class="col-md-2"><label class="form-label">Lot</label><input id="bLot" class="form-control form-control-sm" list="lotsList" placeholder="Pièces de rechange"><datalist id="lotsList">{% for l in lots %}<option value="{{ l }}">{% endfor %}</datalist></div>
+          <div class="col-md-1"><label class="form-label">Emballage</label><input id="bEmb" class="form-control form-control-sm" placeholder="A018L"></div>
+          <div class="col-md-1"><label class="form-label">Type</label><input id="bType" class="form-control form-control-sm" placeholder="Carton"></div>
+          <div class="col-md-1"><label class="form-label">Regroup.</label><input id="bReg" class="form-control form-control-sm" placeholder="CA002L"></div>
+          <div class="col-md-1"><label class="form-label">Nature</label><input id="bNat" class="form-control form-control-sm" placeholder="Caisse"></div>
+          <div class="col-md-2"><label class="form-label">Observation</label><input id="bObs" class="form-control form-control-sm"></div>
+        </div>
+        <div class="mt-2 d-flex gap-2">
+          <button class="btn btn-sm btn-warning" id="btnApply"><i class="bi bi-check2-all me-1"></i>Appliquer à la sélection</button>
+          <button class="btn btn-sm btn-outline-danger" id="btnDelSel"><i class="bi bi-trash me-1"></i>Retirer de la liste</button>
+        </div>
+      </div>
+
+      <div class="as-wrap">
+        <table class="table table-sm table-hover align-middle as-table mb-0">
+          <thead><tr>
+            <th style="width:30px"><input type="checkbox" id="chkAll"></th>
+            <th class="sortable" data-s="cod_art">Code</th><th class="sortable" data-s="lib_art">Libellé</th>
+            <th class="sortable" data-s="origine">Origine</th><th class="sortable" data-s="classe_cout">Cls</th>
+            <th class="sortable" data-s="emplacement">Empl.</th><th class="sortable text-end" data-s="qte">Qté</th>
+            <th class="sortable text-end" data-s="valeur">Valeur</th><th class="sortable" data-s="date_dernier_mvt">Dern. mvt</th>
+            <th class="sortable" data-s="decision">Décision</th><th class="sortable" data-s="emballage">Emballage → Regroup.</th>
+            <th class="sortable" data-s="lot">Lot</th><th>Obs.</th></tr></thead>
+          <tbody id="tbLignes"><tr><td colspan="13" class="text-center text-muted py-4">—</td></tr></tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center mt-2">
+        <div class="small text-muted" id="pgInfo"></div>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" id="pgPrev">‹</button>
+          <button class="btn btn-outline-secondary" disabled id="pgCur">1</button>
+          <button class="btn btn-outline-secondary" id="pgNext">›</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ Emballages ============ -->
+    <div class="tab-pane fade" id="tabColis">
+      <div class="as-card">
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+          <h5 class="mb-0 me-auto"><i class="bi bi-box-seam me-1"></i>Emballages &amp; regroupements</h5>
+          <input id="colisQ" class="form-control form-control-sm" style="max-width:240px" placeholder="Filtrer (code, lieu, lot…)">
+        </div>
+        <div class="as-wrap"><table class="table table-sm table-hover as-table mb-0">
+          <thead><tr><th>Code</th><th>Type</th><th>Contenu dans</th><th>Lieu</th><th>Lot</th><th>Origine</th><th class="text-end">Articles</th><th class="text-end">Valeur</th></tr></thead>
+          <tbody id="tbColis"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- ============ Import ============ -->
+    <div class="tab-pane fade" id="tabImport">
+      <div class="as-card">
+        <h5><i class="bi bi-upload me-1"></i>Importer des résultats (Excel) dans la campagne {{ campagne.annee }}</h5>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-5"><input type="file" id="impFile" class="form-control form-control-sm" accept=".xlsx,.xlsm"></div>
+          <div class="col-md-3"><select id="impOrigine" class="form-select form-select-sm"><option value="">Origine : auto</option><option value="LOCALE">Locale</option><option value="ETRANGERE">Étrangère</option></select></div>
+          <div class="col-md-2"><select id="impDecision" class="form-select form-select-sm"><option value="DECLASSE">Décision : Déclassé</option><option value="CONSERVE">Conservé</option><option value="A_EXAMINER">À examiner</option></select></div>
+          <div class="col-md-2 d-grid"><button class="btn btn-success btn-sm" id="btnImport"><i class="bi bi-upload me-1"></i>Importer</button></div>
+        </div>
+        <div class="form-text">Colonnes reconnues : Article / COD_ART, libellé, classe, empl, qté, unité, % valeur, PUMP, valeur, dernier mouvement, avis technique (D = déclassé), emballage, type colis, n° regroupement, nature, lot, obs. Les feuilles « regroupement » alimentent les lieux et lots des emballages.</div>
+        <div id="impMsg" class="small mt-2"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  'use strict';
+  var ANNEE = {{ campagne.annee }};
+  var U = {
+    stats: "{% url 'assainissement:api_stats' campagne.annee %}",
+    lignes: "{% url 'assainissement:api_lignes' campagne.annee %}",
+    colis: "{% url 'assainissement:api_colis' campagne.annee %}",
+    liste: "{% url 'assainissement:api_liste_create' %}",
+    upd: "{% url 'assainissement:api_ligne_update' %}",
+    del: "{% url 'assainissement:api_ligne_delete' %}",
+    camp: "{% url 'assainissement:api_campagne_update' %}",
+    imp: "{% url 'assainissement:api_import_excel' %}",
+    exp: "{% url 'assainissement:export_liste' campagne.annee %}"
+  };
+  var DEC_LABEL = {A_EXAMINER: 'À examiner', DECLASSE: 'Déclassé', CONSERVE: 'Conservé'};
+  var state = {page: 1, size: 50, sort: '', dir: 'asc', total: 0, pages: 1, selected: {}, selectAll: false};
+  var charts = {};
+
+  function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function nf(n, d) { return Number(n || 0).toLocaleString('fr-FR', {minimumFractionDigits: d || 0, maximumFractionDigits: d || 0}); }
+  function fdate(s) { if (!s) return ''; var p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function getJ(url) { return fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }); }
+  function post(url, body) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()}, body: JSON.stringify(body)})
+      .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+
+  /* ---------- Synthèse ---------- */
+  function mkChart(id, type, labels, data, colors) {
+    if (!window.Chart) return;
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart($(id), {type: type, data: {labels: labels, datasets: [{data: data, backgroundColor: colors}]},
+      options: {responsive: true, plugins: {legend: {display: type !== 'bar', position: 'bottom'}}}});
+  }
+  function miniTable(rows, empty) {
+    if (!rows.length) return '<div class="text-muted small">' + empty + '</div>';
+    return '<table class="table table-sm as-table mb-0"><thead><tr><th>Valeur</th><th class="text-end">Articles</th><th class="text-end">Valeur (TND)</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><td>' + esc(r.cle) + '</td><td class="num">' + nf(r.n) + '</td><td class="num">' + nf(r.valeur, 0) + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+  function loadStats() {
+    getJ(U.stats).then(function (s) {
+      var dec = {}; s.par_decision.forEach(function (r) { dec[r.cle] = r; });
+      function kpi(lbl, val, c) { return '<div class="as-kpi" style="--c:' + c + '"><div class="lbl">' + lbl + '</div><div class="val">' + val + '</div></div>'; }
+      $('kpis').innerHTML =
+        kpi('Articles', nf(s.total), '#0d6efd') +
+        kpi('Déclassés', nf((dec.DECLASSE || {}).n), '#dc3545') +
+        kpi('À examiner', nf((dec.A_EXAMINER || {}).n), '#fd7e14') +
+        kpi('Conservés', nf((dec.CONSERVE || {}).n), '#198754') +
+        kpi('Valeur totale (TND)', nf(s.valeur, 0), '#6f42c1') +
+        kpi('Emballages / regroup.', nf(s.nb_colis), '#20c997');
+      mkChart('chDec', 'doughnut', s.par_decision.map(function (r) { return DEC_LABEL[r.cle] || r.cle; }),
+        s.par_decision.map(function (r) { return r.n; }), s.par_decision.map(function (r) { return {DECLASSE: '#dc3545', A_EXAMINER: '#fd7e14', CONSERVE: '#198754'}[r.cle] || '#6c757d'; }));
+      var OL = {LOCALE: 'Locale', ETRANGERE: 'Étrangère', INCONNUE: 'Non définie'};
+      mkChart('chOri', 'doughnut', s.par_origine.map(function (r) { return OL[r.cle] || r.cle; }),
+        s.par_origine.map(function (r) { return r.n; }), ['#0d6efd', '#fd7e14', '#adb5bd']);
+      mkChart('chCls', 'bar', s.par_classe.map(function (r) { return r.cle; }), s.par_classe.map(function (r) { return r.n; }), '#6f42c1');
+      $('tbSrv').innerHTML = miniTable(s.par_service, 'Aucune donnée de service.');
+      $('tbLot').innerHTML = miniTable(s.par_lot.filter(function (r) { return r.cle !== '—'; }), 'Aucun lot renseigné.');
+    });
+  }
+
+  /* ---------- Préparation ---------- */
+  function crit(dry) {
+    return {annee: ANNEE, dry_run: dry ? '1' : '0', annees_sans_mvt: $('cAnnees').value, qte_min: $('cQte').value,
+      classes: $('cClasses').value, nat_stock: $('cNat').value, origine: $('cOrigine').value,
+      exclure_029: $('c029').checked ? '1' : '0', limit: $('cLimit').value};
+  }
+  function renderPrep(j) {
+    if (!j.ok) { $('prepResult').innerHTML = '<div class="alert alert-danger">' + esc(j.error || 'Erreur') + '</div>'; return; }
+    var h = '<div class="as-card"><div class="as-kpis">' +
+      '<div class="as-kpi" style="--c:#0d6efd"><div class="lbl">Candidats</div><div class="val">' + nf(j.total) + '</div></div>' +
+      '<div class="as-kpi" style="--c:#6f42c1"><div class="lbl">Valeur (TND)</div><div class="val">' + nf(j.valeur_totale, 0) + '</div></div>' +
+      '<div class="as-kpi" style="--c:#dc3545"><div class="lbl">Déjà déclassés avant</div><div class="val">' + nf(j.deja_declasses) + '</div></div>' +
+      '<div class="as-kpi" style="--c:#6c757d"><div class="lbl">Déjà dans la campagne</div><div class="val">' + nf(j.deja_dans_campagne) + '</div></div></div>';
+    if (j.limite_atteinte) h += '<div class="alert alert-warning py-1 small">La limite est atteinte : augmentez « Max » ou affinez les critères.</div>';
+    if (j.cree !== undefined && j.cree > 0) h += '<div class="alert alert-success py-1"><i class="bi bi-check-circle me-1"></i>' + nf(j.cree) + ' lignes ajoutées à la campagne.</div>';
+    h += '<div class="small mb-2">Par classe : ' + j.par_classe.map(function (c) { return '<span class="badge bg-light text-dark border me-1">' + esc(c[0]) + ' : ' + c[1] + '</span>'; }).join('') + '</div>';
+    h += '<div class="as-wrap"><table class="table table-sm as-table mb-0"><thead><tr><th>Code</th><th>Libellé</th><th>Cls</th><th>Empl.</th><th class="text-end">Qté</th><th class="text-end">Valeur</th><th>Dern. mvt</th><th></th></tr></thead><tbody>' +
+      j.apercu.map(function (r) {
+        return '<tr><td><code>' + esc(r.cod_art) + '</code></td><td class="lib">' + esc(r.lib_art) + '</td><td>' + esc(r.classe_cout) + '</td><td>' + esc(r.emplacement) + '</td><td class="num">' + nf(r.qte, 2) + '</td><td class="num">' + nf(r.valeur, 2) + '</td><td>' + fdate(r.date_dernier_mvt) + '</td><td>' +
+          (r.deja_declasse ? '<span class="badge bg-danger">déjà déclassé</span> ' : '') + (r.deja_dans_campagne ? '<span class="badge bg-secondary">déjà listé</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    if (j.total > j.apercu.length) h += '<div class="small text-muted mt-1">Aperçu des ' + j.apercu.length + ' premières lignes sur ' + nf(j.total) + '.</div>';
+    $('prepResult').innerHTML = h + '</div>';
+  }
+  $('btnPreview').addEventListener('click', function () {
+    $('prepResult').innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Lecture de l\'ERP…</div>';
+    post(U.liste, crit(true)).then(function (j) { renderPrep(j); $('btnGenerate').disabled = !(j.ok && j.total > 0); });
+  });
+  $('btnGenerate').addEventListener('click', function () {
+    if (!confirm('Ajouter les articles candidats à la campagne ' + ANNEE + ' ?')) return;
+    $('prepResult').innerHTML = '<div class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Création de la liste…</div>';
+    post(U.liste, crit(false)).then(function (j) { renderPrep(j); loadStats(); loadList(); });
+  });
+
+  /* ---------- Liste ---------- */
+  function filters() {
+    return {q: $('fQ').value, origine: $('fOrigine').value, decision: $('fDecision').value, lot: $('fLot').value,
+      service: $('fService').value, classe: $('fClasse').value, emballage: $('fEmb').value,
+      sans_emballage: $('fSansEmb').checked ? '1' : ''};
+  }
+  function qs(obj) { return Object.keys(obj).filter(function (k) { return obj[k] !== '' && obj[k] != null; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]); }).join('&'); }
+  function updExport() { $('btnExport').href = U.exp + '?' + qs(filters()); }
+
+  function loadList() {
+    var p = filters(); p.page = state.page; p.size = state.size; p.sort = state.sort; p.dir = state.dir;
+    updExport();
+    getJ(U.lignes + '?' + qs(p)).then(function (j) {
+      state.total = j.total; state.pages = j.pages; state.page = j.page;
+      var tb = $('tbLignes');
+      if (!j.rows.length) tb.innerHTML = '<tr><td colspan="13" class="text-center text-muted py-4">Aucun article.</td></tr>';
+      else tb.innerHTML = j.rows.map(function (r) {
+        var emb = r.emballage ? esc(r.emballage) + (r.type_colis ? ' <small class="text-muted">(' + esc(r.type_colis) + ')</small>' : '') : '';
+        if (r.regroupement && r.regroupement !== r.emballage) emb += ' → <strong>' + esc(r.regroupement) + '</strong>' + (r.nature_regroupement ? ' <small class="text-muted">(' + esc(r.nature_regroupement) + ')</small>' : '');
+        return '<tr data-id="' + r.id + '" class="' + (state.selected[r.id] ? 'sel-row' : '') + '"><td><input type="checkbox" class="rowchk" ' + (state.selected[r.id] || state.selectAll ? 'checked' : '') + '></td>' +
+          '<td><code>' + esc(r.cod_art) + '</code></td><td class="lib" title="' + esc(r.lib_art) + '">' + esc(r.lib_art) + '</td>' +
+          '<td>' + esc(r.origine_label) + '</td><td>' + esc(r.classe_cout) + '</td><td>' + esc(r.emplacement) + '</td>' +
+          '<td class="num">' + nf(r.qte, 2) + ' <small class="text-muted">' + esc(r.unite) + '</small></td><td class="num">' + nf(r.valeur, 2) + '</td>' +
+          '<td>' + fdate(r.date_dernier_mvt) + '</td><td><span class="badge dec-' + r.decision + '">' + esc(r.decision_label) + '</span></td>' +
+          '<td>' + emb + '</td><td>' + esc(r.lot) + '</td><td class="lib" title="' + esc(r.observation) + '">' + esc(r.observation) + '</td></tr>';
+      }).join('');
+      $('pgCur').textContent = j.page + ' / ' + j.pages;
+      $('pgPrev').disabled = j.page <= 1; $('pgNext').disabled = j.page >= j.pages;
+      $('pgInfo').textContent = nf(j.total) + ' article(s) — valeur ' + nf(j.valeur, 0) + ' TND';
+      $('listInfo').textContent = nf(j.total) + ' résultat(s)';
+      $('selAllN').textContent = nf(j.total);
+      refreshBulk();
+    });
+  }
+  function selCount() { return state.selectAll ? state.total : Object.keys(state.selected).length; }
+  function refreshBulk() {
+    var n = selCount();
+    $('bulkBar').classList.toggle('d-none', n === 0);
+    $('selCount').textContent = nf(n);
+    $('selAllFiltered').classList.toggle('d-none', state.selectAll || Object.keys(state.selected).length === 0 || state.total <= Object.keys(state.selected).length);
+  }
+  function clearSel() { state.selected = {}; state.selectAll = false; $('chkAll').checked = false; document.querySelectorAll('.rowchk').forEach(function (c) { c.checked = false; c.closest('tr').classList.remove('sel-row'); }); refreshBulk(); }
+  $('tbLignes').addEventListener('change', function (e) {
+    if (!e.target.classList.contains('rowchk')) return;
+    var tr = e.target.closest('tr'), id = tr.getAttribute('data-id');
+    if (state.selectAll) { state.selectAll = false; }
+    if (e.target.checked) { state.selected[id] = 1; tr.classList.add('sel-row'); } else { delete state.selected[id]; tr.classList.remove('sel-row'); }
+    refreshBulk();
+  });
+  $('chkAll').addEventListener('change', function () {
+    var on = this.checked;
+    document.querySelectorAll('.rowchk').forEach(function (c) {
+      var tr = c.closest('tr'), id = tr.getAttribute('data-id');
+      c.checked = on; if (on) { state.selected[id] = 1; tr.classList.add('sel-row'); } else { delete state.selected[id]; tr.classList.remove('sel-row'); }
+    });
+    if (!on) state.selectAll = false;
+    refreshBulk();
+  });
+  $('selAllFiltered').addEventListener('click', function (e) { e.preventDefault(); state.selectAll = true; document.querySelectorAll('.rowchk').forEach(function (c) { c.checked = true; }); refreshBulk(); });
+  $('selClear').addEventListener('click', function (e) { e.preventDefault(); clearSel(); });
+  $('btnFilter').addEventListener('click', function () { state.page = 1; clearSel(); loadList(); });
+  $('fQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnFilter').click(); });
+  $('btnReset').addEventListener('click', function () {
+    ['fQ', 'fOrigine', 'fDecision', 'fLot', 'fService', 'fClasse', 'fEmb'].forEach(function (i) { $(i).value = ''; });
+    $('fSansEmb').checked = false; $('btnFilter').click();
+  });
+  $('pgPrev').addEventListener('click', function () { if (state.page > 1) { state.page--; loadList(); } });
+  $('pgNext').addEventListener('click', function () { if (state.page < state.pages) { state.page++; loadList(); } });
+  document.querySelectorAll('th.sortable').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var s = th.getAttribute('data-s');
+      state.dir = (state.sort === s && state.dir === 'asc') ? 'desc' : 'asc'; state.sort = s; state.page = 1; loadList();
+    });
+  });
+  function selPayload() {
+    var base = {annee: ANNEE};
+    if (state.selectAll) { base.select_all = true; base.filters = filters(); } else base.ids = Object.keys(state.selected);
+    return base;
+  }
+  $('btnApply').addEventListener('click', function () {
+    var b = selPayload(), any = false;
+    [['decision', 'bDecision'], ['origine', 'bOrigine'], ['lot', 'bLot'], ['emballage_code', 'bEmb'], ['type_colis', 'bType'],
+     ['regroupement_code', 'bReg'], ['nature_regroupement', 'bNat'], ['observation', 'bObs']].forEach(function (m) {
+      var v = $(m[1]).value.trim(); if (v) { b[m[0]] = v; any = true; }
+    });
+    if (!any) { alert('Renseignez au moins un champ à appliquer.'); return; }
+    if (!confirm('Appliquer à ' + nf(selCount()) + ' article(s) ?')) return;
+    post(U.upd, b).then(function (j) {
+      if (!j.ok) { alert(j.error || 'Erreur'); return; }
+      ['bDecision', 'bOrigine', 'bLot', 'bEmb', 'bType', 'bReg', 'bNat', 'bObs'].forEach(function (i) { $(i).value = ''; });
+      clearSel(); loadList(); loadStats();
+    });
+  });
+  $('btnDelSel').addEventListener('click', function () {
+    if (!confirm('Retirer ' + nf(selCount()) + ' article(s) de la campagne ?')) return;
+    post(U.del, selPayload()).then(function (j) { if (j.ok) { clearSel(); loadList(); loadStats(); } else alert(j.error || 'Erreur'); });
+  });
+
+  /* ---------- Emballages ---------- */
+  var colisRows = null;
+  function renderColis() {
+    var q = $('colisQ').value.toLowerCase();
+    var rows = (colisRows || []).filter(function (r) { return !q || (r.code + ' ' + r.type + ' ' + r.lieu + ' ' + r.lot + ' ' + r.parent).toLowerCase().indexOf(q) >= 0; });
+    $('tbColis').innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr><td><a href="#" class="colis-link" data-c="' + esc(r.code) + '"><code>' + esc(r.code) + '</code></a></td><td>' + esc(r.type) + '</td><td>' + esc(r.parent) + '</td><td>' + esc(r.lieu) + '</td><td>' + esc(r.lot) + '</td><td>' + esc(r.origine) + '</td><td class="num">' + nf(r.nb_lignes) + '</td><td class="num">' + nf(r.valeur, 0) + '</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="text-center text-muted py-3">Aucun emballage.</td></tr>';
+  }
+  $('tabColisBtn').addEventListener('shown.bs.tab', function () { getJ(U.colis).then(function (j) { colisRows = j.colis; renderColis(); }); });
+  $('colisQ').addEventListener('input', renderColis);
+  $('tbColis').addEventListener('click', function (e) {
+    var a = e.target.closest('.colis-link'); if (!a) return; e.preventDefault();
+    $('fEmb').value = a.getAttribute('data-c'); state.page = 1;
+    bootstrap.Tab.getOrCreateInstance($('tabListeBtn')).show(); loadList();
+  });
+
+  /* ---------- Statut / Import ---------- */
+  $('btnStatut').addEventListener('click', function () {
+    post(U.camp, {annee: ANNEE, statut: $('selStatut').value}).then(function (j) { if (j.ok) location.reload(); else alert(j.error || 'Erreur'); });
+  });
+  $('btnImport').addEventListener('click', function () {
+    var f = $('impFile').files[0], msg = $('impMsg');
+    if (!f) { msg.innerHTML = '<span class="text-danger">Choisissez un fichier .xlsx</span>'; return; }
+    var fd = new FormData(); fd.append('file', f); fd.append('annee', ANNEE); fd.append('origine', $('impOrigine').value); fd.append('decision', $('impDecision').value);
+    msg.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Import en cours…';
+    fetch(U.imp, {method: 'POST', credentials: 'same-origin', headers: {'X-CSRFToken': csrf()}, body: fd})
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j.ok) { msg.innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>' + nf(j.lignes) + ' lignes importées, ' + nf(j.colis_crees) + ' emballages/regroupements créés.</span>'; loadStats(); loadList(); }
+        else msg.innerHTML = '<span class="text-danger">' + esc(j.error || 'Erreur') + '</span>';
+      }).catch(function (e) { msg.innerHTML = '<span class="text-danger">' + esc(e) + '</span>'; });
+  });
+
+  loadStats();
+  loadList();
+})();
+</script>
+{% endblock %}

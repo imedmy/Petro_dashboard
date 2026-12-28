@@ -129,6 +129,8 @@
     </div>
   </div>
 
+  <div id="sgDeclasseNote" class="alert alert-warning small py-2 mb-2 d-none"></div>   <!-- [ASSAIN-V2] -->
+
   <!-- ===== Onglets ===== -->
   <div class="sg-tabs" id="sgTabs">
     <div class="sg-tab" data-tab="achat"><span class="sg-num bg-primary">01</span><i class="bi bi-cart text-primary"></i> Achat</div>
@@ -359,9 +361,25 @@
     $('sgRange').textContent = `${fmtInt(a)} – ${fmtInt(b)} sur ${fmtInt(d.total)}`;
   }
 
+  // [ASSAIN-V2] bandeau : classes 0290…0299 (articles déclassés)
+  function renderDeclasseNote(d) {
+    const box = $('sgDeclasseNote'); if (!box) return;
+    const x = d && d.declasse;
+    if (!x || d.tab === 'commandees') { box.classList.add('d-none'); box.innerHTML = ''; return; }
+    const fd = (s) => { if (!s) return 'sans borne'; const p = String(s).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
+    const dates = (x.dates || []).map((e) => `${fd(e.date)} (${fmtInt(e.n)} art.)`).join(' · ');
+    box.innerHTML = x.error
+      ? `<i class="bi bi-exclamation-triangle me-1"></i>Classe <b>${esc(x.classe)}</b> : lecture des articles impossible (${esc(x.error)}).`
+      : `<i class="bi bi-recycle me-1"></i>Classe <b>${esc(x.classe)}</b> = articles <b>déclassés</b>. Les mouvements sont recherchés par <b>code article</b> `
+        + `(${fmtInt(x.nb_articles)} article(s) actuellement dans cette classe) et limités aux mouvements <b>postérieurs à la date de la campagne</b> `
+        + `de déclassement de chaque article : ${dates || '—'}. <span class="text-muted">(date d'effet modifiable dans la page de la campagne)</span>`;
+    box.classList.remove('d-none');
+  }
+
   function render(d) {
     state.last = d;
     renderKpis(d); renderChart(d); renderTable(d);
+    renderDeclasseNote(d);   // [ASSAIN-V2]
     $('sgTableTitle').textContent = TAB_TITLE[d.tab] || 'Détail';
     $('sgTotalBadge').textContent = fmtInt(d.tab === 'resume' ? (d.kpis || {}).count : d.total);
     $('sgPageInfo').textContent = `${d.page} / ${d.pages}`;

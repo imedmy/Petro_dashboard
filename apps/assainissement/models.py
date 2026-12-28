@@ -54,6 +54,8 @@ class Campagne(models.Model):
     date_debut = models.DateField('Date de début', null=True, blank=True)
     date_cloture = models.DateField('Date de clôture', null=True, blank=True)
     criteres = models.TextField('Critères de la dernière préparation (JSON)', blank=True, default='')
+    # [ASSAIN-V2] date de la campagne : sert à retrouver les mouvements des articles 029x APRÈS la campagne
+    date_effet = models.DateField("Date d'effet (mouvements pris en compte après cette date)", null=True, blank=True)
     observation = models.TextField('Observation', blank=True, default='')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                    on_delete=models.SET_NULL, related_name='+')
@@ -68,6 +70,11 @@ class Campagne(models.Model):
 
     def __str__(self):
         return "Campagne %s" % self.annee
+
+    @property
+    def date_effet_effective(self):
+        import datetime as _d
+        return self.date_effet or _d.date(self.annee, 12, 31)
 
 
 class Colis(models.Model):
@@ -103,6 +110,9 @@ class Ligne(models.Model):
     service = models.CharField('Service / SG', max_length=40, blank=True, default='')
     emplacement = models.CharField('Emplacement', max_length=30, blank=True, default='')
     nature_stock = models.CharField('Nature du stock', max_length=40, blank=True, default='')
+    # [ASSAIN-V2] clé ERP de l'article : COD_ART + NAT_STOCK + VAL_ART
+    nat_stock_code = models.CharField('Code nature stock (ERP)', max_length=5, blank=True, default='')
+    val_art_code = models.CharField('Code VAL_ART (ERP)', max_length=2, blank=True, default='')
     pct_valeur = models.DecimalField('% Valeur', max_digits=6, decimal_places=2, null=True, blank=True)
     unite = models.CharField('Unité', max_length=10, blank=True, default='')
     qte = models.DecimalField('Quantité', max_digits=16, decimal_places=3, default=0)
@@ -133,6 +143,7 @@ class Ligne(models.Model):
             models.Index(fields=['campagne', 'decision'], name='assain_lg_camp_dec'),
             models.Index(fields=['campagne', 'origine'], name='assain_lg_camp_ori'),
             models.Index(fields=['campagne', 'cod_art'], name='assain_lg_camp_art'),
+            models.Index(fields=['cod_art', 'nat_stock_code', 'val_art_code'], name='assain_lg_cle'),
         ]
         verbose_name = "Ligne d'assainissement"
         verbose_name_plural = "Lignes d'assainissement"

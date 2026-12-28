@@ -1824,6 +1824,12 @@ window.PETRO_ASSAIN = {
 </script>
 
 <script src="{% static 'articles/js/articles-table.js' %}"></script>
+<!-- [ASSAIN-V2] : onglet « Détails (Déclassé) » au niveau de la CLÉ (code + nature + %) -->
+<script>
+window.PETRO_ASSAIN = window.PETRO_ASSAIN || {};
+window.PETRO_ASSAIN.statsUrl = "{% url 'articles:statistiques' %}";
+</script>
+<script src="{% static 'articles/js/declasse-assain.js' %}"></script>
 <script src="{% static 'articles/js/related-stats.js' %}"></script>
 <script src="{% static 'articles/js/ai-advice.js' %}"></script>
 
